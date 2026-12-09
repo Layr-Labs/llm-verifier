@@ -1,0 +1,22 @@
+{
+  "terms": "TODO",
+  "name": "TODO: public challenge name",
+  "website": "TODO: https://yukon.org/PAGE-SLUG",
+  "partA": {
+    "executionLocation": null,
+    "publication": null,
+    "ipAndPromotion": null,
+    "dataInventory": null,
+    "coveredData": null,
+    "rewards": null,
+    "thirdParties": null,
+    "licensing": null
+  },
+  "requirements": "TODO: minimum hardware/software requirements, or none",
+  "openSourceComponents": "TODO: list of {\"name\", \"license\"} objects, or []",
+  "verifier": "TODO: Third-Party Verifier name, or none",
+  "prizeAdministrator": "TODO: {\"name\", \"program\"}, or none",
+  "promoters": "TODO: list of sponsor/promoter names, or []",
+  "yukonPoints": null,
+  "deviations": []
+}

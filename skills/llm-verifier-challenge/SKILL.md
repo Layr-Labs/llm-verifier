@@ -23,6 +23,13 @@ Resolve ambiguities affecting scope, eligibility or score meaning before encodin
 - Supply participants and solver-launching agents with the same-revision
   [solver guide](../../docs/solving.md). Preserve the generated README/AGENTS
   discovery blocks and add challenge-specific submission instructions around them.
+- Decide the legal terms in `challenge-terms.json` with the guide's "Legal terms" Part A
+  walkthrough: `standard` only when all eight answers are true, otherwise `bespoke` with
+  each failed item and its reason. Never hand-edit the generated legal README section.
+  Set the same mode on the Yukon page. Stop for Legal's sign-off before publishing when
+  `check` reports `legal_signoff_required: true` (bespoke, or a party in Part B items 8–10),
+  and flag AGPL/SSPL code in the frozen verifier. For bespoke, fill in Studio's bespoke
+  templates, submit them for Legal review, and never publish first.
 - Run `llm-verifier check --root DIRECTORY`. For custom checkers, prepare the configured
   pinned Docker image and run `llm-verifier test-checkers --root DIRECTORY` without
   model credentials.

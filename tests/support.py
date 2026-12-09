@@ -23,7 +23,7 @@ def reseal(value):
 def fill_toy(root):
     """Fill an init form with the toy that init copied before the starter became a form (as on master)."""
     root=Path(root); toy=REPO/'tests/fixtures/toy-starter'
-    for name in ('rules.md','README.md','submission/submission.json','submission/proof.md'):
+    for name in ('rules.md','README.md','challenge-terms.json','submission/submission.json','submission/proof.md'):
         shutil.copyfile(toy/name,root/name)
     config=json.loads((root/'verifier.json').read_text())
     config.update(json.loads((toy/'verifier-fields.json').read_text()))

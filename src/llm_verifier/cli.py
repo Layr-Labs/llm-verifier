@@ -11,6 +11,7 @@ from .errors import VerifierError
 from .files import distinct_paths, clear_output, ensure_directory, outside, read_bytes, read_json, relative, write_json
 from .jsonutil import loads
 from .pipeline import execute, finalize, review, export_results
+from .terms import require_submission_license
 from .workflow import github_output, prepare, prepare_runtime
 
 
@@ -177,6 +178,7 @@ def run(args):
         candidate = Path(args.root) / relative(args.submission)
         accepted_context = loads(args.accepted_results_context, 16384) if args.accepted_results_context else None
         if args.command == "intake":
+            require_submission_license(args.root)
             result = intake_snapshot(effective, candidate, accepted_results_context=accepted_context)
             write_json(args.out, result)
             github_output("intake_sha256", result["sha256"])

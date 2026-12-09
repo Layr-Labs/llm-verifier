@@ -17,10 +17,13 @@ from .input_schema import validate_value
 from .jsonutil import canonical, keys
 from .runner import DockerRunner
 from .scoring import validate_objective_claims
+from .terms import TERMS, LICENSE, legal_block, load_terms, require_submission_license, signoff_required
 
 TEMPLATES = Path(__file__).parent / "templates"
 # The starter marks every problem-specific value with a "TODO:" placeholder line.
 TODO = re.compile(r"\bTODO:")
+# A bespoke challenge must not look like a standard one anywhere in its documentation.
+STANDARD_REFERENCE = re.compile(r"standard-challenges|^ {0,3}#{1,6}[ \t]+Challenge Terms\b", re.M)
 # Starter files are tiny; a larger file cannot be an unfilled starter file, and intake enforces size.
 SCAN_BYTES = 262144
 # Reviewer settings qualified on a hosted review, filled in by init for that model.
@@ -94,7 +97,8 @@ def unfilled(root):
     if type(configured) is str and configured and not os.path.isabs(configured) and ".." not in Path(configured).parts:
         rules = configured
     found = (_found(root, rules, _starter(["rules.md"])) + _found(root, "README.md", _starter(["README.md"]))
-             + _found(root, "verifier.json", _starter(["verifier.json"])))
+             + _found(root, "verifier.json", _starter(["verifier.json"]))
+             + _found(root, TERMS, _starter([TERMS])))
     submission = root / "submission"
     if submission.is_dir() and not submission.is_symlink():
         starter = _starter([str(p.relative_to(TEMPLATES / "starter"))
@@ -137,20 +141,40 @@ def solver_documents(root, repository=None, revision=None):
                     "from the same pinned verifier revision as this challenge.")
     block = read_bytes(TEMPLATES / "solver-guidance.md").replace(
         b"SOLVER_GUIDANCE_LOCATION", location.encode()).rstrip(b"\n")
-    begin, end = block.splitlines()[0], block.splitlines()[-1]
-    pattern = re.compile(rb"(?ms)^" + re.escape(begin) + rb"\r?\n.*?^" + re.escape(end) + rb"(?=\r?$)")
     documents = {}
     for name in ("README.md", "AGENTS.md"):
         path = Path(root) / name
         original = read_bytes(path) if os.path.lexists(path) else b""
-        if begin in original or end in original:
-            match = pattern.search(original)
-            if original.count(begin) != 1 or original.count(end) != 1 or match is None:
-                raise VerifierError("ambiguous_solver_guidance_block: " + name)
-            documents[name] = original[:match.start()] + block + original[match.end():]
-        else:
-            documents[name] = original + (b"\n\n" if original else b"") + block + b"\n"
+        documents[name] = replace_block(original, block, "ambiguous_solver_guidance_block: " + name)
     return documents
+
+
+def replace_block(original, block, ambiguous):
+    """Replace our one marked block, or append it; the bytes around it stay the author's."""
+    begin, end = block.splitlines()[0], block.splitlines()[-1]
+    pattern = re.compile(rb"(?ms)^" + re.escape(begin) + rb"\r?\n.*?^" + re.escape(end) + rb"(?=\r?$)")
+    if begin in original or end in original:
+        match = pattern.search(original)
+        if original.count(begin) != 1 or original.count(end) != 1 or match is None:
+            raise VerifierError(ambiguous)
+        return original[:match.start()] + block + original[match.end():]
+    return original + (b"\n\n" if original else b"") + block + b"\n"
+
+
+def legal_readme(original, terms, config):
+    return replace_block(original, legal_block(terms, config).encode(), "ambiguous_legal_block: README.md")
+
+
+def standard_references(root):
+    """Documentation outside submission/ that points a bespoke challenge at the standard documents."""
+    root = Path(root)
+    found = []
+    for path in sorted(root.rglob("*.md")):
+        parts = path.relative_to(root).parts
+        if parts[0] != "submission" and not any(part.startswith(".") for part in parts[:-1]) \
+                and STANDARD_REFERENCE.search("\n".join(_lines(path))):
+            found.append("/".join(parts))
+    return found
 
 
 def initialize(output, name, model):
@@ -234,7 +258,12 @@ def manifest(config):
 
 def check(root):
     refuse_unfilled(root)
+    terms = load_terms(root)
     effective = load_config(root, "verifier.json", "submission")
+    benchmark = Path(root) / "benchmark.json"
+    if os.path.lexists(benchmark):
+        # Before the snapshot, so a changed notice reports itself rather than as an undeclared file.
+        require_submission_license(root)
     files = snapshot(Path(root) / "submission", effective["config"]["limits"])
     submission, audit = preflight_manifest(files, effective["config"], committee=effective.get("judging", {}).get("committee"))
     config = effective["config"]
@@ -242,7 +271,6 @@ def check(root):
     # Strict validation at trust boundaries; unrelated authoring files are not
     # part of the evaluation and do not need a second repository inventory.
     cases = checker_cases(root, effective)
-    benchmark = Path(root) / "benchmark.json"
     if os.path.lexists(benchmark):
         current = read_json(benchmark)
         tracks = current.get("tracks", []) if type(current) is dict else []
@@ -253,14 +281,22 @@ def check(root):
         fields = ("objectives", "paretoPolicies", "editablePaths", "maxSubmissionBytes", "direction")
         if current.get("schemaVersion") != 2 or any(canonical(tracks[0].get(k)) != canonical(expected[k]) for k in fields):
             raise VerifierError("stale_benchmark_run_github_command")
+        readme = Path(root) / "README.md"
+        original = read_bytes(readme) if os.path.lexists(readme) else b""
+        if terms is not None and legal_readme(original, terms, config) != original:
+            raise VerifierError("stale_legal_run_github_command")
+    if terms is not None and terms["terms"] == "bespoke" and (found := standard_references(root)):
+        raise VerifierError("standard_terms_in_bespoke_repo: " + ", ".join(found))
     return {"valid": True, "submission_files": len(files), "checker_cases": len(cases),
-            **({"preprocessing": audit} if audit is not None else {})}
+            **({"preprocessing": audit} if audit is not None else {}),
+            **({"legal_signoff_required": signoff_required(terms)} if terms is not None else {})}
 
 
 def github(root, repository, revision):
     if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository) or not re.fullmatch(r"[a-f0-9]{40}", revision):
         raise VerifierError("immutable_verifier_pin_required")
     refuse_unfilled(root)
+    terms = load_terms(root)
     effective = load_config(root, "verifier.json", "submission")
     if not effective["config"]["objectives"]:
         raise VerifierError("yukon_requires_objective")
@@ -277,6 +313,10 @@ def github(root, repository, revision):
             generated["tracks"][0]["submissionAdmission"] = admission
     # Validate both documentation targets before changing any generated output.
     documents = solver_documents(root, repository, revision)
+    if terms is not None:
+        documents["README.md"] = legal_readme(documents["README.md"], terms, effective["config"])
+        if terms["terms"] == "standard":
+            documents[LICENSE] = read_bytes(TEMPLATES / "starter" / LICENSE)
     write_bytes(benchmark, formatted(generated))
     files = ["benchmark.json"]
     for name in ("benchmark.yml", "checker-tests.yml"):

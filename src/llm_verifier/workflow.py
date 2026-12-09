@@ -13,6 +13,7 @@ from .errors import InfrastructureError, VerifierError
 from .files import directory_fd, outside, relative, write_json
 from .jsonutil import loads, sha
 from .submission import initial_plan
+from .terms import require_submission_license
 
 
 def checkout_revision(directory, expected):
@@ -41,6 +42,7 @@ def prepare(args):
     outside(root / score_path, root / submission)
     # The score must not overwrite protected config or rules either.
     effective = load_config(root, args.config, submission, loads(args.evaluation) if args.evaluation else None)
+    require_submission_license(root)
     if score_path == effective["config"].get("submission_selector", {}).get("path"):
         raise VerifierError("score_path_overwrites_config")
     if score_path in {args.config, effective["config"]["rules_path"], *effective["config"].get("rules_files", []),

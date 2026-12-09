@@ -42,7 +42,6 @@ def prepare(args):
     outside(root / score_path, root / submission)
     # The score must not overwrite protected config or rules either.
     effective = load_config(root, args.config, submission, loads(args.evaluation) if args.evaluation else None)
-    require_submission_license(root)
     if score_path == effective["config"].get("submission_selector", {}).get("path"):
         raise VerifierError("score_path_overwrites_config")
     if score_path in {args.config, effective["config"]["rules_path"], *effective["config"].get("rules_files", []),
@@ -56,7 +55,8 @@ def prepare(args):
     if not re.fullmatch(r"[0-9]+:[0-9]+", args.run_id):
         raise VerifierError("workflow_run_identity")
     intake = intake_snapshot(effective, root / submission, context,
-                             accepted_results_context=loads(args.accepted_results_context, 16384) if args.accepted_results_context else None)
+                             accepted_results_context=loads(args.accepted_results_context, 16384) if args.accepted_results_context else None,
+                             license_notice=require_submission_license(root, root / submission))
     write_json(args.out, intake)
     github_output("intake_sha256", intake["sha256"])
     return intake

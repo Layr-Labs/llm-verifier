@@ -17,7 +17,8 @@ from .input_schema import validate_value
 from .jsonutil import canonical, keys
 from .runner import DockerRunner
 from .scoring import validate_objective_claims
-from .terms import TERMS, LICENSE, legal_block, load_terms, require_submission_license, signoff_required
+from .terms import (TERMS, LICENSE, LICENSE_TEXT, is_license_notice, legal_block, load_terms,
+                    require_submission_license, signoff_required)
 
 TEMPLATES = Path(__file__).parent / "templates"
 # The starter marks every problem-specific value with a "TODO:" placeholder line.
@@ -260,17 +261,16 @@ def check(root):
     refuse_unfilled(root)
     terms = load_terms(root)
     effective = load_config(root, "verifier.json", "submission")
-    benchmark = Path(root) / "benchmark.json"
-    if os.path.lexists(benchmark):
-        # Before the snapshot, so a changed notice reports itself rather than as an undeclared file.
-        require_submission_license(root)
-    files = snapshot(Path(root) / "submission", effective["config"]["limits"])
+    # Before the snapshot, so a changed notice reports itself rather than as an undeclared file.
+    standard = require_submission_license(root, Path(root) / "submission")
+    files = snapshot(Path(root) / "submission", effective["config"]["limits"], license_notice=standard)
     submission, audit = preflight_manifest(files, effective["config"], committee=effective.get("judging", {}).get("committee"))
     config = effective["config"]
     validate_objective_claims(config["objectives"], submission["claims"], files)
     # Strict validation at trust boundaries; unrelated authoring files are not
     # part of the evaluation and do not need a second repository inventory.
     cases = checker_cases(root, effective)
+    benchmark = Path(root) / "benchmark.json"
     if os.path.lexists(benchmark):
         current = read_json(benchmark)
         tracks = current.get("tracks", []) if type(current) is dict else []
@@ -313,10 +313,14 @@ def github(root, repository, revision):
             generated["tracks"][0]["submissionAdmission"] = admission
     # Validate both documentation targets before changing any generated output.
     documents = solver_documents(root, repository, revision)
+    removed = []
     if terms is not None:
         documents["README.md"] = legal_readme(documents["README.md"], terms, effective["config"])
         if terms["terms"] == "standard":
-            documents[LICENSE] = read_bytes(TEMPLATES / "starter" / LICENSE)
+            documents[LICENSE] = read_bytes(LICENSE_TEXT)
+        elif is_license_notice(Path(root) / LICENSE):
+            # Bespoke submissions may not be Apache 2.0; an edited file is the author's and stays.
+            removed.append(LICENSE)
     write_bytes(benchmark, formatted(generated))
     files = ["benchmark.json"]
     for name in ("benchmark.yml", "checker-tests.yml"):
@@ -327,7 +331,9 @@ def github(root, repository, revision):
     for path, content in documents.items():
         write_bytes(Path(root) / path, content)
         files.append(path)
-    return {"files": files, "verifier_revision": revision}
+    for path in removed:
+        os.unlink(Path(root) / path)
+    return {"files": files, "verifier_revision": revision, **({"removed": removed} if removed else {})}
 
 
 def test_checkers(root, *, runner=None):

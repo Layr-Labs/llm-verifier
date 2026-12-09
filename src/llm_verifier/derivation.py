@@ -13,6 +13,7 @@ from .files import outside, read_bytes, relative, snapshot, validate_files
 from .jsonutil import canonical, digest, integer, keys, loads, sha, text
 from .prior import original_manifest, validate_bundle
 from . import retained_result
+from .terms import standard_terms
 
 MODE = "score-derivation-v1"
 PLAN_VERSION = "score-derivation-plan-v1"
@@ -216,7 +217,7 @@ def prepare(root, config_path, submission_path, evaluation, context, archive_roo
             accepted_results_context=None):
     from .derivation_transport import read_artifact
     config, config_hash, plan_hash, entry = load_plan(root, config_path, submission_path, evaluation)
-    current = snapshot(Path(root) / relative(submission_path), config["limits"])
+    current = snapshot(Path(root) / relative(submission_path), config["limits"], license_notice=standard_terms(root))
     if digest(current) != entry["source_files_sha256"]:
         raise VerifierError("derivation_changed_candidate")
     original = None

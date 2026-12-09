@@ -1,15 +1,21 @@
 """Legal terms: the author decides standard or bespoke, and github renders what Legal requires."""
 import json
 from pathlib import Path
+import shutil
 import tempfile
+from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 from llm_verifier import scaffold
 from llm_verifier.artifacts import preflight_snapshot
 from llm_verifier.cli import main
 from llm_verifier.config import load_config
 from llm_verifier.errors import VerifierError
-from llm_verifier.terms import BEGIN, END, PART_A, require_submission_license
+from llm_verifier.files import read_json, snapshot
+from llm_verifier.jsonutil import digest
+from llm_verifier.terms import BEGIN, END, LICENSE_TEXT, PART_A, require_submission_license
+from llm_verifier.workflow import prepare
 from tests.support import fill_toy
 
 PIN = 'a' * 40
@@ -45,6 +51,7 @@ class LegalTerms(unittest.TestCase):
 
     def test_init_writes_an_undecided_form_that_check_refuses(self):
         self.assertTrue(any(e.startswith('challenge-terms.json:') for e in self.report['unfilled']))
+        self.assertFalse((self.root / 'submission/LICENSE').exists())
         starter = json.loads((scaffold.TEMPLATES / 'starter/challenge-terms.json').read_text())
         self.assertEqual(starter['terms'], 'TODO')
         self.terms(starter)
@@ -106,8 +113,7 @@ class LegalTerms(unittest.TestCase):
         self.assertIn('## Submission License\n\nAll submissions to this challenge, including submissions that are '
                       'not promoted or that fail verification, are licensed under the [Apache License 2.0]', block)
         self.assertNotIn('127.0.0.1', block)
-        self.assertEqual((self.root / 'submission/LICENSE').read_bytes(),
-                         (scaffold.TEMPLATES / 'starter/submission/LICENSE').read_bytes())
+        self.assertEqual((self.root / 'submission/LICENSE').read_bytes(), LICENSE_TEXT.read_bytes())
         self.assertIs(scaffold.check(self.root)['legal_signoff_required'], False)
         (self.root / 'README.md').write_text(self.readme() + '\nAuthor outro.\n')
         stable = self.tree()
@@ -153,7 +159,11 @@ class LegalTerms(unittest.TestCase):
         scaffold.github(self.root, 'owner/verifier', PIN)
         standard = self.terms()
         self.terms({**BESPOKE, 'partA': {**standard['partA'], 'thirdParties': False}})
-        scaffold.github(self.root, 'owner/verifier', PIN)
+        self.assertEqual(scaffold.github(self.root, 'owner/verifier', PIN)['removed'], ['submission/LICENSE'])
+        self.assertFalse((self.root / 'submission/LICENSE').exists())
+        (self.root / 'submission/LICENSE').write_bytes(LICENSE_TEXT.read_bytes() + b'\nAlso MIT.\n')
+        self.assertNotIn('removed', scaffold.github(self.root, 'owner/verifier', PIN))
+        self.assertTrue((self.root / 'submission/LICENSE').read_bytes().endswith(b'Also MIT.\n'))
         readme = self.readme()
         self.assertIn('- [Terms of Service](https://yukon.org/toy-proof/terms)\n'
                       '- [Privacy Policy](https://yukon.org/toy-proof/privacy)', readme)
@@ -178,8 +188,8 @@ class LegalTerms(unittest.TestCase):
 
     def test_existing_challenge_adopts_by_adding_the_file_and_rerunning_github(self):
         (self.root / 'challenge-terms.json').unlink()
-        (self.root / 'submission/LICENSE').unlink()
         scaffold.github(self.root, 'owner/verifier', PIN)
+        self.assertFalse((self.root / 'submission/LICENSE').exists())
         self.assertNotIn(BEGIN, self.readme())
         self.assertNotIn('legal_signoff_required', scaffold.check(self.root))
         self.terms(json.loads((Path(__file__).parent / 'fixtures/toy-starter/challenge-terms.json').read_text()))
@@ -189,32 +199,92 @@ class LegalTerms(unittest.TestCase):
         self.assertIn(BEGIN, self.readme())
         self.assertTrue(scaffold.check(self.root)['valid'])
 
-    def test_unchanged_license_is_not_submission_content(self):
+    def intake(self, *extra):
+        out = Path(self.tmp.name) / 'intake.json'
+        out.unlink(missing_ok=True)
+        code = main(['intake', '--root', str(self.root), '--out', str(out), *extra])
+        return code, read_json(out) if code == 0 else None
+
+    def test_standard_snapshots_leave_out_an_unchanged_license(self):
+        scaffold.github(self.root, 'owner/verifier', PIN)
         config = json.loads((self.root / 'verifier.json').read_text())
         files = len([p for p in (self.root / 'submission').rglob('*') if p.is_file()]) - 1
         config['limits']['max_files'] = files
         (self.root / 'verifier.json').write_text(json.dumps(config))
-        effective = load_config(self.root, 'verifier.json', 'submission')
-        prepared = preflight_snapshot(effective, self.root / 'submission')
-        self.assertNotIn('LICENSE', prepared['files'])
-        self.assertEqual(len(prepared['files']), files)
+        self.assertEqual(main(['preflight', '--root', str(self.root)]), 0)
+        code, intake = self.intake()
+        self.assertEqual(code, 0)
+        self.assertNotIn('LICENSE', intake['data']['files'])
+        self.assertEqual(len(intake['data']['files']), files)
+
+    def test_other_challenges_keep_an_apache_license_in_their_snapshot(self):
+        (self.root / 'submission/LICENSE').write_bytes(LICENSE_TEXT.read_bytes())
+        limits = load_config(self.root, 'verifier.json', 'submission')['config']['limits']
+        unchanged = snapshot(self.root / 'submission', limits)  # the snapshot master takes
+        self.assertIn('LICENSE', unchanged)
+        for terms in (None, {**BESPOKE, 'partA': {**self.terms()['partA'], 'thirdParties': False}}):
+            if terms is None:
+                (self.root / 'challenge-terms.json').unlink()
+            else:
+                self.terms(terms)
+            code, intake = self.intake()
+            self.assertEqual(code, 0)
+            self.assertEqual(intake['data']['files'], unchanged)
+            self.assertEqual(intake['bindings']['submission'], digest(unchanged))
 
     def test_standard_challenge_refuses_a_changed_or_deleted_license_at_check_and_intake(self):
         scaffold.github(self.root, 'owner/verifier', PIN)
         license_path = self.root / 'submission/LICENSE'
-        intake = ['intake', '--root', str(self.root), '--out', str(Path(self.tmp.name) / 'intake.json')]
-        self.assertEqual(main(intake), 0)
+        candidate = self.root / 'submission'
+        self.assertEqual(self.intake()[0], 0)
         license_path.write_bytes(license_path.read_bytes() + b'\nMy own terms.\n')
-        self.assertEqual(main(intake), 2)
+        self.assertEqual(self.intake()[0], 2)
         self.refuses('submission_license_modified')
-        self.refuses('submission_license_modified', lambda: require_submission_license(self.root))
+        self.refuses('submission_license_modified', lambda: require_submission_license(self.root, candidate))
         license_path.unlink()
-        self.assertEqual(main(intake), 2)
+        self.assertEqual(self.intake()[0], 2)
         self.refuses('submission_license_missing')
-        self.refuses('submission_license_missing', lambda: require_submission_license(self.root))
+        self.refuses('submission_license_missing', lambda: require_submission_license(self.root, candidate))
         self.terms({**BESPOKE, 'partA': {**self.terms()['partA'], 'thirdParties': False}})
-        require_submission_license(self.root)
-        self.assertEqual(main(intake), 0)
+        self.assertIs(require_submission_license(self.root, candidate), False)
+        self.assertEqual(self.intake()[0], 0)
+
+    def test_a_selected_candidate_needs_its_own_unchanged_license(self):
+        scaffold.github(self.root, 'owner/verifier', PIN)
+        shutil.copytree(self.root / 'submission', self.root / 'submissions/candidate')
+        config = json.loads((self.root / 'verifier.json').read_text())
+        config['submission_selector'] = {'path': 'selected.txt', 'directory': 'submissions'}
+        (self.root / 'verifier.json').write_text(json.dumps(config))
+        (self.root / 'selected.txt').write_text('submissions/candidate\n')
+        (self.root / '.github/workflows/verify.yml').write_text('fixture')
+        hosted = SimpleNamespace(checkout=self.root, verifier_checkout=self.root, candidate_revision='a' * 40,
+                                 verifier_revision='b' * 40, root_dir='.', submission='submission',
+                                 score_path='.yukon/score.json', config='verifier.json', evaluation=None,
+                                 accepted_results_context=None, out=Path(self.tmp.name) / 'hosted.json', run_id='1:1')
+        selected = ['--submission', 'submissions/candidate']
+        candidate = self.root / 'submissions/candidate/LICENSE'
+        candidate.write_bytes(b'All rights reserved.\n')
+        self.assertEqual(main(['preflight', '--root', str(self.root), *selected]), 2)
+        self.assertEqual(self.intake(*selected)[0], 2)
+        with patch('llm_verifier.workflow.checkout_revision'):
+            self.refuses('submission_license_modified', lambda: prepare(hosted))
+        candidate.write_bytes(LICENSE_TEXT.read_bytes())
+        self.assertEqual(main(['preflight', '--root', str(self.root), *selected]), 0)
+        self.assertEqual(self.intake(*selected)[0], 0)
+        with patch('llm_verifier.workflow.checkout_revision'):
+            self.assertNotIn('LICENSE', prepare(hosted)['data']['files'])
+
+
+class LegalDerivation(unittest.TestCase):
+    def test_rederivation_omits_the_notice_only_for_standard_challenges(self):
+        from tests.derivation_support import case, prepare as derive
+        with case() as fixture:
+            root = fixture['root']
+            (root / 'submission/LICENSE').write_bytes(LICENSE_TEXT.read_bytes())
+            with self.assertRaisesRegex(VerifierError, 'derivation_changed_candidate'):
+                derive(fixture)
+            (root / 'challenge-terms.json').write_text(json.dumps({'terms': 'standard'}))
+            derive(fixture)
 
 if __name__ == '__main__':
     unittest.main()

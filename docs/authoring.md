@@ -280,12 +280,15 @@ markers, the same way as the solver checklist:
 - Standard: `## Challenge Terms`, the twelve Part B fields with Legal's labels, and
   `## Submission License`. It also writes the Apache 2.0 text to `submission/LICENSE`.
   The verifier leaves an unchanged copy out of the submission, its limits and review.
-- Bespoke: links to the page's own `/terms` and `/privacy` documents.
+  With a `submission_selector`, keep a copy at the root of each candidate folder.
+- Bespoke: links to the page's own `/terms` and `/privacy` documents. `github` removes an
+  unchanged `submission/LICENSE`, since bespoke submissions may be licensed differently,
+  and keeps one you edited.
 
 Switching modes replaces the section. Once `benchmark.json` exists, `check` fails with
 `stale_legal_run_github_command` when the section is missing, hand-edited or out of date.
-In a standard challenge, `check` and evaluation intake refuse a submission that changes
-or deletes `submission/LICENSE`. In a bespoke challenge, `check` refuses any "Challenge
+In a standard challenge, once `benchmark.json` exists, `check`, `preflight` and evaluation
+intake refuse a candidate whose `LICENSE` is changed or missing. In a bespoke challenge, `check` refuses any "Challenge
 Terms" heading or `standard-challenges` link in the repository's Markdown. Never edit the
 generated section: change `challenge-terms.json` and rerun `github`.
 

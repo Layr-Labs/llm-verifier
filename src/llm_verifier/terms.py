@@ -5,11 +5,12 @@ from pathlib import Path
 import re
 
 from .errors import VerifierError, error_context
-from .files import APACHE_LICENSE_SHA256, read_bytes, read_json
+from .files import APACHE_LICENSE_BYTES, APACHE_LICENSE_SHA256, read_bytes, read_json
 from .jsonutil import keys, sha
 
 TERMS = "challenge-terms.json"
 LICENSE = "submission/LICENSE"
+LICENSE_TEXT = Path(__file__).parent / "templates" / "LICENSE-2.0.txt"
 BEGIN = "<!-- llm-verifier:legal:begin -->"
 END = "<!-- llm-verifier:legal:end -->"
 STANDARD_TERMS = "https://yukon.org/standard-challenges/terms"
@@ -167,14 +168,32 @@ def legal_block(terms, config):
     return "\n".join([BEGIN, *lines, END])
 
 
-def require_submission_license(root):
-    """A standard challenge keeps the Apache 2.0 text in submission/LICENSE byte for byte."""
+def standard_terms(root):
+    """Whether the challenge declares the standard documents; a challenge without the file does not."""
     path = Path(root) / TERMS
     terms = read_json(path) if os.path.lexists(path) else None
-    if type(terms) is not dict or terms.get("terms") != "standard":
-        return
-    license_path = Path(root) / LICENSE
-    if not os.path.lexists(license_path):
+    return type(terms) is dict and terms.get("terms") == "standard"
+
+
+def is_license_notice(path):
+    """An unchanged copy of the Apache 2.0 text; a larger or different file is not one."""
+    return (os.path.lexists(path) and os.lstat(path).st_size == APACHE_LICENSE_BYTES
+            and sha(read_bytes(path, APACHE_LICENSE_BYTES)) == APACHE_LICENSE_SHA256)
+
+
+def require_submission_license(root, candidate):
+    """A standard challenge's candidate keeps the Apache 2.0 text in its LICENSE byte for byte.
+
+    Enforced once `github` has written the notice with benchmark.json, as hosted evaluation always has.
+    Returns whether the challenge is standard: only then do snapshots leave that notice out.
+    """
+    if not standard_terms(root):
+        return False
+    if not os.path.lexists(Path(root) / "benchmark.json"):
+        return True
+    path = Path(candidate) / "LICENSE"
+    if not os.path.lexists(path):
         raise VerifierError("submission_license_missing")
-    if sha(read_bytes(license_path, 65536)) != APACHE_LICENSE_SHA256:
+    if not is_license_notice(path):
         raise VerifierError("submission_license_modified")
+    return True

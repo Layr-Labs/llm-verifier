@@ -112,6 +112,8 @@ class LegalTerms(unittest.TestCase):
             self.assertIn(expected + '\n', block)
         self.assertIn('## Submission License\n\nAll submissions to this challenge, including submissions that are '
                       'not promoted or that fail verification, are licensed under the [Apache License 2.0]', block)
+        self.assertIn(' Third-party components listed in Section 7 of the Challenge Terms remain under their '
+                      'own licenses.\n', block)
         self.assertNotIn('127.0.0.1', block)
         self.assertEqual((self.root / 'submission/LICENSE').read_bytes(), LICENSE_TEXT.read_bytes())
         self.assertIs(scaffold.check(self.root)['legal_signoff_required'], False)
@@ -125,9 +127,8 @@ class LegalTerms(unittest.TestCase):
         self.terms(openSourceComponents=components)
         scaffold.github(self.root, 'owner/verifier', PIN)
         self.assertIs(scaffold.check(self.root)['legal_signoff_required'], False)
-        block = self.readme()[self.readme().index('## Submission License'):]
-        self.assertIn('- numlib 2.1 (MIT)', block)
-        self.assertIn('or "none"): numlib 2.1 (MIT)', self.readme())
+        self.assertIn('or "none"): numlib 2.1 (MIT)\n', self.readme())
+        self.assertEqual(self.readme().count('numlib 2.1'), 1)
         for updates, line in (({'verifier': 'Acme Labs'}, '8. Third-Party Verifier (name, or "none"): Acme Labs'),
                               ({'prizeAdministrator': {'name': 'Prize Co', 'program': 'Grand Prize'}},
                                'or "none"): Prize Co (Grand Prize)'),

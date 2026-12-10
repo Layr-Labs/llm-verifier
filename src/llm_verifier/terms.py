@@ -21,16 +21,14 @@ PART_A = ("executionLocation", "publication", "ipAndPromotion", "dataInventory",
           "coveredData", "rewards", "thirdParties", "licensing")
 STANDARD_FIELDS = {"partA", "requirements", "openSourceComponents", "verifier",
                    "prizeAdministrator", "promoters", "yukonPoints"}
-# Legal asked for the component list in both the Challenge Terms and the Submission License section.
-COMPONENTS_UNDER_LICENSE = True
 SUBMISSION_LICENSE = (
     "All submissions to this challenge, including submissions that are not promoted or that fail "
     "verification, are licensed under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) "
     f"upon submission, as provided in the [Terms of Service]({STANDARD_TERMS}). This applies to submissions "
     "on every branch of this repository, including those promoted to the main branch. This license covers "
     "participants' contributions only. It does not cover the challenge harness, verifier, starter code, or "
-    "other materials provided by Eigen Labs. Third-party components listed in the Challenge Terms remain "
-    "under their own licenses.")
+    "other materials provided by Eigen Labs. Third-party components listed in Section 7 of the Challenge "
+    "Terms remain under their own licenses.")
 
 
 def _value(ok, field):
@@ -162,9 +160,6 @@ def legal_block(terms, config):
     lines = ["## Challenge Terms", "", "(incorporated into the Yukon Standard Challenges Terms of Service)", ""]
     lines += [f"{n}. {label}: {value}" for n, (label, value) in enumerate(fields, 1)]
     lines += ["", "## Submission License", "", SUBMISSION_LICENSE]
-    if COMPONENTS_UNDER_LICENSE and components:
-        lines += ["", "Third-party open-source components in the repository:", ""]
-        lines += [f"- {c}" for c in components]
     return "\n".join([BEGIN, *lines, END])
 
 

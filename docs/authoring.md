@@ -296,8 +296,10 @@ Set the same mode on the challenge page in Yukon Studio's legal section. Legal i
 of every launch. Before publishing, stop and get Legal's sign-off when `check` reports
 `legal_signoff_required: true`: a bespoke challenge, or a party named in Part B items 8 to 10
 (`verifier`, `prizeAdministrator`, `promoters`). Also tell Legal about AGPL or SSPL code in
-the frozen verifier. For a bespoke challenge, fill in Studio's bespoke templates guided by
-your `deviations`, submit them for Legal review, and never publish first.
+the frozen verifier. For a bespoke challenge, draft its Terms of Service and Privacy Policy in
+Google Docs from Legal's templates, guided by your `deviations`. Legal reviews and edits them
+there. Only then paste the finished text into the page's bespoke documents in Studio. Never
+publish first.
 
 Existing challenges adopt the file by adding it and rerunning `github`. Without the file,
 `check` and `github` behave as before.

@@ -15,7 +15,8 @@ BEGIN = "<!-- llm-verifier:legal:begin -->"
 END = "<!-- llm-verifier:legal:end -->"
 STANDARD_TERMS = "https://yukon.org/standard-challenges/terms"
 STANDARD_PRIVACY = "https://yukon.org/standard-challenges/privacy"
-WEBSITE = re.compile(r"https://yukon\.org/[a-z][a-z0-9]*(?:-[a-z0-9]+)*\Z")
+# The bare domain redirects to www, so authors may paste either form.
+WEBSITE = re.compile(r"https://(?:www\.)?yukon\.org/[a-z][a-z0-9]*(?:-[a-z0-9]+)*\Z")
 # Part A of Legal's Standard Challenge Launch Guide, items 1 to 8 in order.
 PART_A = ("executionLocation", "publication", "ipAndPromotion", "dataInventory",
           "coveredData", "rewards", "thirdParties", "licensing")

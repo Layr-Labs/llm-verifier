@@ -77,6 +77,12 @@ class LegalTerms(unittest.TestCase):
             self.terms({**terms, 'verifier': 'none', field: value})
             self.refuses('invalid_challenge_terms: ' + field)
 
+    def test_website_accepts_the_www_address(self):
+        self.terms(website='https://www.yukon.org/toy-proof')
+        scaffold.check(self.root)
+        self.terms(website='https://www.yukon.org.evil/toy-proof')
+        self.refuses('invalid_challenge_terms: website')
+
     def test_bespoke_requires_deviations_that_match_part_a(self):
         self.terms({**BESPOKE, 'deviations': []})
         self.refuses('bespoke_terms_require_deviations')

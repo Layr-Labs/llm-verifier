@@ -257,14 +257,14 @@ Record each answer under `partA`:
 | `executionLocation` | 1. Participants run code on their own machines; Eigen Labs only evaluates through the frozen verifier and participants supply no credentials. | True for llm-verifier: GitHub Actions runners and the OpenAI reviewer under Eigen's account count as Eigen's systems. False if an outside organization takes part in verification. |
 | `publication` | 2. Public leaderboard, public submission branches, immutable record. | True (platform-wide). |
 | `ipAndPromotion` | 3. Every submission is Apache 2.0 on submission; no other licensing arrangements. | True unless the challenge adds cross-licenses, participant-chosen licenses or publication grants. |
-| `dataInventory` | 4. Only the standard data stack receives participant personal information. | True unless a new vendor receives personal information. |
+| `dataInventory` | 4. Only the standard data stack receives participant personal information. | True unless a new vendor receives personal information. GitHub Actions verification, AI model providers under Eigen's account and the Hugging Face dataset are part of the standard stack. |
 | `coveredData` | 5. Agent traces only through the Yukon CLI's standard opt-out collection. | True unless anything trace-like is collected another way. |
 | `rewards` | 6. Only Yukon Points under the unmodified rules, and/or awards run by a declared Third-Party Prize Administrator. | Judge per challenge. |
 | `thirdParties` | 7. Partners only promote, verify under the published rules (including operating a verifier or recommending corrections), or fund and administer awards. | Judge per challenge. False if a partner's own rules apply, the challenge is branded as the partner's, the partner wants rights under the ToS, judges winners, or supplies data under its own license. |
 | `licensing` | 8. No copyleft or restricted code in `submission/` or starter code; other open-source code is Apache-2.0-compatible and listed; model weights are licensed broadly enough. | Judge per challenge. Copyleft confined to the frozen verifier is allowed. |
 
 For a standard challenge, also fill in the Part B facts: `name`, `website`
-(`https://yukon.org/<page-slug>`), `requirements` (or `"none"`), `openSourceComponents`
+(`https://yukon.org/<page-slug>`, with or without `www.`), `requirements` (or `"none"`), `openSourceComponents`
 (`[{"name", "license"}]` or `[]`), `verifier`, `prizeAdministrator` (`{"name", "program"}`),
 `promoters` (names or `[]`), and `yukonPoints`. Write `"none"` for an absent party.
 

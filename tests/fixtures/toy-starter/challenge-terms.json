@@ -1,0 +1,21 @@
+{
+  "terms": "standard",
+  "name": "Toy proof challenge",
+  "website": "https://yukon.org/toy-proof",
+  "partA": {
+    "executionLocation": true,
+    "publication": true,
+    "ipAndPromotion": true,
+    "dataInventory": true,
+    "coveredData": true,
+    "rewards": true,
+    "thirdParties": true,
+    "licensing": true
+  },
+  "requirements": "none",
+  "openSourceComponents": [],
+  "verifier": "none",
+  "prizeAdministrator": "none",
+  "promoters": [],
+  "yukonPoints": true
+}

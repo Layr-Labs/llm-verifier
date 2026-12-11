@@ -57,17 +57,18 @@ def admit_submission(effective, manifest):
         raise VerifierError("submission_references_disabled")
 
 
-def preflight_snapshot(effective, candidate_root):
+def preflight_snapshot(effective, candidate_root, *, license_notice=False):
     """Snapshot and check a selected package without Docker, credentials or lookup."""
     verify_effective(effective)
-    files = snapshot(candidate_root, effective["config"]["limits"])
+    files = snapshot(candidate_root, effective["config"]["limits"], license_notice=license_notice)
     manifest, audit = preflight_manifest(files, effective["config"], committee=effective.get("judging", {}).get("committee"))
     admit_submission(effective, manifest)
     return {"files": files, "manifest": manifest, **({"preprocessing": audit} if audit is not None else {})}
 
 
-def intake_snapshot(effective, candidate_root, context=None, simulation=False, *, accepted_results_context=None):
-    prepared = preflight_snapshot(effective, candidate_root)
+def intake_snapshot(effective, candidate_root, context=None, simulation=False, *, accepted_results_context=None,
+                    license_notice=False):
+    prepared = preflight_snapshot(effective, candidate_root, license_notice=license_notice)
     files, manifest = prepared["files"], prepared["manifest"]
     code = implementation()
     context = dict(context or {"kind": "local", "revision": "unasserted; use content hash"})

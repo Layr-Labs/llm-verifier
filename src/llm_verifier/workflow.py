@@ -13,6 +13,7 @@ from .errors import InfrastructureError, VerifierError
 from .files import directory_fd, outside, relative, write_json
 from .jsonutil import loads, sha
 from .submission import initial_plan
+from .terms import require_submission_license
 
 
 def checkout_revision(directory, expected):
@@ -54,7 +55,8 @@ def prepare(args):
     if not re.fullmatch(r"[0-9]+:[0-9]+", args.run_id):
         raise VerifierError("workflow_run_identity")
     intake = intake_snapshot(effective, root / submission, context,
-                             accepted_results_context=loads(args.accepted_results_context, 16384) if args.accepted_results_context else None)
+                             accepted_results_context=loads(args.accepted_results_context, 16384) if args.accepted_results_context else None,
+                             license_notice=require_submission_license(root, root / submission))
     write_json(args.out, intake)
     github_output("intake_sha256", intake["sha256"])
     return intake

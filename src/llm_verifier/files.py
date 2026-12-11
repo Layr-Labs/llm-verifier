@@ -13,6 +13,10 @@ from .errors import VerifierError, error_context
 from .jsonutil import canonical, integer, keys, loads, sha, MAX_ARTIFACT_BYTES
 
 _PART = re.compile(r"[A-Za-z0-9_.-]{1,128}\Z")
+# The Apache License 2.0 text a standard challenge keeps at its candidate root. An unchanged copy is
+# the challenge's notice, not participant content, so those snapshots leave it out of limits and review.
+APACHE_LICENSE_SHA256 = "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+APACHE_LICENSE_BYTES = 11358
 
 
 def relative(path: str, *, dot=False) -> str:
@@ -96,7 +100,7 @@ def utf8(data: bytes, *, python=False):
         raise VerifierError("utf8_required") from None
 
 
-def snapshot(root, limits):
+def snapshot(root, limits, *, license_notice=False):
     files, total, entries = {}, 0, 0
     def walk(fd, prefix=""):
         nonlocal total, entries
@@ -117,6 +121,9 @@ def snapshot(root, limits):
                 finally:
                     os.close(child)
             elif stat.S_ISREG(info.st_mode):
+                if (license_notice and path == "LICENSE" and info.st_size == APACHE_LICENSE_BYTES
+                        and sha(_read(fd, name, APACHE_LICENSE_BYTES)) == APACHE_LICENSE_SHA256):
+                    continue
                 if len(files) >= limits["max_files"]:
                     raise VerifierError("file_count_limit")
                 with error_context(path):

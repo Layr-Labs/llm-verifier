@@ -11,6 +11,7 @@ from .errors import VerifierError
 from .files import distinct_paths, clear_output, ensure_directory, outside, read_bytes, read_json, relative, write_json
 from .jsonutil import loads
 from .pipeline import execute, finalize, review, export_results
+from .terms import require_submission_license
 from .workflow import github_output, prepare, prepare_runtime
 
 
@@ -131,7 +132,9 @@ def run(args):
     if args.command == "preflight":
         from .jsonutil import canonical, digest
         effective = load_config(args.root, args.config, args.submission, loads(args.evaluation) if args.evaluation else None)
-        prepared = preflight_snapshot(effective, Path(args.root) / relative(args.submission))
+        candidate = Path(args.root) / relative(args.submission)
+        prepared = preflight_snapshot(effective, candidate,
+                                      license_notice=require_submission_license(args.root, candidate))
         print(canonical({"valid": True, "submission_files": len(prepared["files"]),
                          "submission_sha256": digest(prepared["files"]), "config_sha256": digest(effective),
                          "preprocessing": prepared.get("preprocessing")}).decode())
@@ -177,7 +180,8 @@ def run(args):
         candidate = Path(args.root) / relative(args.submission)
         accepted_context = loads(args.accepted_results_context, 16384) if args.accepted_results_context else None
         if args.command == "intake":
-            result = intake_snapshot(effective, candidate, accepted_results_context=accepted_context)
+            result = intake_snapshot(effective, candidate, accepted_results_context=accepted_context,
+                                     license_notice=require_submission_license(args.root, candidate))
             write_json(args.out, result)
             github_output("intake_sha256", result["sha256"])
         else:

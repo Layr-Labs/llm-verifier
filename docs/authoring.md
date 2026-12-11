@@ -88,6 +88,7 @@ You fill in each `TODO`:
   load (for example BB's `.bb/AGENTS.md` or the initial task context); the generator
   does not create or replace these other policy files.
 - The starting submission: its exact claim, score and complete proof.
+- Legal terms: `challenge-terms.json`; see [legal terms](#legal-terms).
 
 Then pin the verifier: pass the newest commit on `master` to `github`, which writes
 the same pin to both workflow callers.
@@ -239,6 +240,69 @@ contains working cases. Run self-tests when authoring or changing a checker;
 the dispatched benchmark runs the submission's checks, not the known-answer
 corpus. Keep framework protocol tests upstream; challenge tests should cover
 its scientific or computational behavior.
+
+## Legal terms
+
+Every challenge is either **standard**, governed by the shared
+[Standard Challenge Terms of Service](https://yukon.org/standard-challenges/terms) and
+[Privacy Policy](https://yukon.org/standard-challenges/privacy), or **bespoke**, with its own
+documents that Legal reviews before launch. Record the decision in `challenge-terms.json`.
+`check` and `github` refuse `"terms": "TODO"`.
+
+A challenge is standard only if all eight Part A questions of Legal's launch guide are true.
+Record each answer under `partA`:
+
+| Key | Part A item | Usually |
+| --- | --- | --- |
+| `executionLocation` | 1. Participants run code on their own machines; Eigen Labs only evaluates through the frozen verifier and participants supply no credentials. | True for llm-verifier: GitHub Actions runners and the OpenAI reviewer under Eigen's account count as Eigen's systems. False if an outside organization takes part in verification. |
+| `publication` | 2. Public leaderboard, public submission branches, immutable record. | True (platform-wide). |
+| `ipAndPromotion` | 3. Every submission is Apache 2.0 on submission; no other licensing arrangements. | True unless the challenge adds cross-licenses, participant-chosen licenses or publication grants. |
+| `dataInventory` | 4. Only the standard data stack receives participant personal information. | True unless a new vendor receives personal information. GitHub Actions verification, AI model providers under Eigen's account and the Hugging Face dataset are part of the standard stack. |
+| `coveredData` | 5. Agent traces only through the Yukon CLI's standard opt-out collection. | True unless anything trace-like is collected another way. |
+| `rewards` | 6. Only Yukon Points under the unmodified rules, and/or awards run by a declared Third-Party Prize Administrator. | Judge per challenge. |
+| `thirdParties` | 7. Partners only promote, verify under the published rules (including operating a verifier or recommending corrections), or fund and administer awards. | Judge per challenge. False if a partner's own rules apply, the challenge is branded as the partner's, the partner wants rights under the ToS, judges winners, or supplies data under its own license. |
+| `licensing` | 8. No copyleft or restricted code in `submission/` or starter code; other open-source code is Apache-2.0-compatible and listed; model weights are licensed broadly enough. | Judge per challenge. Copyleft confined to the frozen verifier is allowed. |
+
+For a standard challenge, also fill in the Part B facts: `name`, `website`
+(`https://yukon.org/<page-slug>`, with or without `www.`), `requirements` (or `"none"`), `openSourceComponents`
+(`[{"name", "license"}]` or `[]`), `verifier`, `prizeAdministrator` (`{"name", "program"}`),
+`promoters` (names or `[]`), and `yukonPoints`. Write `"none"` for an absent party.
+
+For a bespoke challenge, keep `name` and `website` and list each failed Part A item with
+its reason under `deviations`, for example
+`[{"item": "thirdParties", "reason": "The partner judges winners."}]`. If you keep `partA`,
+the failed answers must match `deviations`. Delete the standard-only fields you do not
+fill in.
+
+`github` then writes the README section between `llm-verifier:legal:begin` / `end`
+markers, the same way as the solver checklist:
+
+- Standard: `## Challenge Terms`, the twelve Part B fields with Legal's labels, and
+  `## Submission License`. It also writes the Apache 2.0 text to `submission/LICENSE`.
+  The verifier leaves an unchanged copy out of the submission, its limits and review.
+  With a `submission_selector`, keep a copy at the root of each candidate folder.
+- Bespoke: links to the page's own `/terms` and `/privacy` documents. `github` removes an
+  unchanged `submission/LICENSE`, since bespoke submissions may be licensed differently,
+  and keeps one you edited.
+
+Switching modes replaces the section. Once `benchmark.json` exists, `check` fails with
+`stale_legal_run_github_command` when the section is missing, hand-edited or out of date.
+In a standard challenge, once `benchmark.json` exists, `check`, `preflight` and evaluation
+intake refuse a candidate whose `LICENSE` is changed or missing. In a bespoke challenge, `check` refuses any "Challenge
+Terms" heading or `standard-challenges` link in the repository's Markdown. Never edit the
+generated section: change `challenge-terms.json` and rerun `github`.
+
+Set the same mode on the challenge page in Yukon Studio's legal section. Legal is notified
+of every launch. Before publishing, stop and get Legal's sign-off when `check` reports
+`legal_signoff_required: true`: a bespoke challenge, or a party named in Part B items 8 to 10
+(`verifier`, `prizeAdministrator`, `promoters`). Also tell Legal about AGPL or SSPL code in
+the frozen verifier. For a bespoke challenge, draft its Terms of Service and Privacy Policy in
+Google Docs from Legal's templates, guided by your `deviations`. Legal reviews and edits them
+there. Only then paste the finished text into the page's bespoke documents in Studio. Never
+publish first.
+
+Existing challenges adopt the file by adding it and rerunning `github`. Without the file,
+`check` and `github` behave as before.
 
 ## Yukon and GitHub Actions
 

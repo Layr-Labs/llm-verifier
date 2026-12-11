@@ -9,6 +9,7 @@ from .derivation_transport import fetch_entry
 from .errors import VerifierError
 from .files import clear_output, distinct_paths, outside, read_json, relative, snapshot, write_json
 from .jsonutil import canonical, digest, loads, sha
+from .terms import standard_terms
 from .workflow import checkout_revision, github_output
 
 COMMANDS = {"derivation-prepare", "derivation-fetch", "derivation-workflow-prepare",
@@ -58,7 +59,7 @@ def _evaluation(value):
 
 def _fetch(root, config, submission, evaluation, archives):
     conf, _, _, entry = derivation.load_plan(root, config, submission, evaluation)
-    files = snapshot(Path(root) / relative(submission), conf["limits"])
+    files = snapshot(Path(root) / relative(submission), conf["limits"], license_notice=standard_terms(root))
     if digest(files) != entry["source_files_sha256"]:
         raise VerifierError("derivation_changed_candidate")
     outside(archives, Path(root) / relative(submission))

@@ -20,8 +20,6 @@ WEBSITE = re.compile(r"https://(?:www\.)?yukon\.org/[a-z][a-z0-9]*(?:-[a-z0-9]+)
 # Part A of Legal's Standard Challenge Launch Guide, items 1 to 8 in order.
 PART_A = ("executionLocation", "publication", "ipAndPromotion", "dataInventory",
           "coveredData", "rewards", "thirdParties", "licensing")
-STANDARD_FIELDS = {"partA", "requirements", "openSourceComponents", "verifier",
-                   "prizeAdministrator", "promoters", "yukonPoints"}
 SUBMISSION_LICENSE = (
     "All submissions to this challenge, including submissions that are not promoted or that fail "
     "verification, are licensed under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) "
@@ -56,59 +54,89 @@ def _named(items, fields, field, limit):
             _value(_line(item[name]), f"{field}.{index}.{name}")
 
 
-def _part_a(answers):
-    with error_context("partA"):
-        keys(answers, set(PART_A))
-    for item in PART_A:
-        _value(type(answers[item]) is bool, "partA." + item)
+def _todo(value):
+    # The starter's placeholders: "TODO" and "TODO: ...".
+    return type(value) is str and value.startswith("TODO")
+
+
+def _prize(value):
+    if not _none(value):
+        _named([value], ("name", "program"), "prizeAdministrator", 1)
+
+
+# Part B facts a standard challenge must give; a bespoke challenge may leave them out.
+STANDARD_FACTS = (
+    ("requirements", lambda v: _value(_line(v, 1000), "requirements")),
+    ("openSourceComponents", lambda v: _named(v, ("name", "license"), "openSourceComponents", 64)),
+    ("verifier", lambda v: _value(_line(v), "verifier")),
+    ("prizeAdministrator", _prize),
+    ("promoters", lambda v: _value(type(v) is list and len(v) <= 32 and all(_line(p) for p in v), "promoters")),
+    ("yukonPoints", lambda v: _value(type(v) is bool, "yukonPoints")),
+)
 
 
 def load_terms(root):
-    """The validated terms, or None for a challenge that has not adopted the file."""
+    """The validated terms, or None for a challenge that has not adopted the file.
+
+    Part A decides the mode: standard when all eight answers are true, bespoke otherwise. An explicit
+    `terms` must agree. Unfinished answers (null, a TODO placeholder, a missing field, a false item
+    without a deviation) are listed in `pending`, and `terms` is None until none are left. Whatever is
+    filled in is validated as before, so a contradiction still fails.
+    """
     path = Path(root) / TERMS
     if not os.path.lexists(path):
         return None
     terms = read_json(path)
-    if type(terms) is not dict or terms.get("terms") not in ("standard", "bespoke"):
-        raise VerifierError("challenge_terms_undecided")
-    standard = terms["terms"] == "standard"
+    _value(type(terms) is dict, "challenge_terms")
     with error_context("challenge_terms"):
-        keys(terms, {"terms", "name", "website", *(STANDARD_FIELDS if standard else {"deviations"})},
-             {"deviations"} if standard else STANDARD_FIELDS)
-    _value(_line(terms["name"], 160), "name")
-    _value(type(terms["website"]) is str and WEBSITE.fullmatch(terms["website"]) is not None
-           and len(terms["website"]) <= 96, "website")
-    if "partA" in terms:
-        _part_a(terms["partA"])
-    if "requirements" in terms:
-        _value(_line(terms["requirements"], 1000), "requirements")
-    if "openSourceComponents" in terms:
-        _named(terms["openSourceComponents"], ("name", "license"), "openSourceComponents", 64)
-    if "verifier" in terms:
-        _value(_line(terms["verifier"]), "verifier")
-    if "prizeAdministrator" in terms:
-        prize = terms["prizeAdministrator"]
-        if not _none(prize):
-            _named([prize], ("name", "program"), "prizeAdministrator", 1)
-    if "promoters" in terms:
-        promoters = terms["promoters"]
-        _value(type(promoters) is list and len(promoters) <= 32 and all(_line(p) for p in promoters), "promoters")
-    if "yukonPoints" in terms:
-        _value(type(terms["yukonPoints"]) is bool, "yukonPoints")
-    deviations = terms.get("deviations", [])
-    if standard:
-        _value(deviations == [], "deviations")
+        keys(terms, set(), {"terms", "name", "website", "deviations", "partA", *dict(STANDARD_FACTS)})
+    declared = terms.get("terms", "TODO")
+    _value(declared in ("standard", "bespoke", "TODO"), "terms")
+    pending = []
+
+    def fact(field, valid, needed=True):
+        value = terms.get(field)
+        if value is None or _todo(value):
+            if needed:
+                pending.append(field)
+        else:
+            valid(value)
+
+    answers = terms.get("partA")
+    if answers is None or _todo(answers):
+        answers = {}
+        if declared != "bespoke":  # a bespoke form written before Part A was recorded may omit it
+            pending.append("partA")
+    else:
+        _value(type(answers) is dict and set(answers) <= set(PART_A), "partA")
         for item in PART_A:
-            if not terms["partA"][item]:
-                raise VerifierError("standard_terms_require_part_a: " + item)
-        return terms
-    if type(deviations) is not list or not deviations:
-        raise VerifierError("bespoke_terms_require_deviations")
+            if answers.get(item) is None:
+                pending.append("partA." + item)
+            else:
+                _value(type(answers[item]) is bool, "partA." + item)
+    failed = [item for item in PART_A if answers.get(item) is False]
+    if declared == "standard" and failed:
+        raise VerifierError("standard_terms_require_part_a: " + failed[0])
+    if len(answers) == len(PART_A) and None not in answers.values():
+        mode = "bespoke" if failed else "standard"
+        _value(declared in ("TODO", mode), "terms")
+    else:
+        mode = "bespoke" if declared == "bespoke" and not answers else None
+    fact("name", lambda v: _value(_line(v, 160), "name"))
+    fact("website", lambda v: _value(type(v) is str and WEBSITE.fullmatch(v) is not None and len(v) <= 96, "website"))
+    for field, valid in STANDARD_FACTS:
+        fact(field, valid, needed=mode != "bespoke")
+    deviations = terms.get("deviations", [])
     _named(deviations, ("item", "reason"), "deviations", len(PART_A))
-    failed = [d["item"] for d in deviations]
-    _value(all(item in PART_A for item in failed) and len(set(failed)) == len(failed), "deviations")
-    if "partA" in terms:
-        _value(set(failed) == {item for item in PART_A if not terms["partA"][item]}, "deviations")
+    listed = [d["item"] for d in deviations]
+    # A deviation for an item Part A answers true contradicts it.
+    _value(set(listed) <= set(PART_A) and len(set(listed)) == len(listed)
+           and not any(answers.get(item) is True for item in listed), "deviations")
+    pending += ["deviations." + item for item in failed if item not in listed]
+    if mode == "bespoke" and not answers and not listed:
+        pending.append("deviations")
+    terms["terms"] = None if pending else mode
+    terms["pending"] = pending
     return terms
 
 
@@ -165,10 +193,20 @@ def legal_block(terms, config):
 
 
 def standard_terms(root):
-    """Whether the challenge declares the standard documents; a challenge without the file does not."""
+    """Whether the challenge uses the standard documents: a complete standard form. Without the file,
+    or while the form is unfinished, it does not, so no LICENSE is required or left out of snapshots."""
     path = Path(root) / TERMS
-    terms = read_json(path) if os.path.lexists(path) else None
-    return type(terms) is dict and terms.get("terms") == "standard"
+    if not os.path.lexists(path):
+        return False
+    try:
+        return load_terms(root)["terms"] == "standard"
+    except VerifierError:
+        # A form check would refuse. An explicit mode keeps its earlier reading; without one the mode
+        # is unknown, so fail closed rather than drop the LICENSE rule a standard README promises.
+        terms = read_json(path)
+        if type(terms) is not dict or terms.get("terms", "TODO") == "TODO":
+            raise
+        return terms["terms"] == "standard"
 
 
 def is_license_notice(path):

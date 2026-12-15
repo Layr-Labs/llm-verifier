@@ -23,9 +23,11 @@ Resolve ambiguities affecting scope, eligibility or score meaning before encodin
 - Supply participants and solver-launching agents with the same-revision
   [solver guide](../../docs/solving.md). Preserve the generated README/AGENTS
   discovery blocks and add challenge-specific submission instructions around them.
-- Decide the legal terms in `challenge-terms.json` with the guide's "Legal terms" Part A
-  walkthrough: `standard` only when all eight answers are true, otherwise `bespoke` with
-  each failed item and its reason. Never hand-edit the generated legal README section.
+- Answer the legal terms in `challenge-terms.json` with the guide's "Legal terms" Part A
+  walkthrough: all eight answers true makes the challenge standard, any false makes it
+  bespoke with each failed item and its reason. Unanswered items are a reminder
+  (`legal_terms_pending`), not an error, but Yukon will not launch the challenge until they
+  are answered. Never hand-edit the generated legal README section.
   Set the same mode on the Yukon page. A standard challenge that names a party in Part B
   items 8–10 goes ahead even though `check` reports `legal_signoff_required: true`; Yukon
   notifies Legal. AGPL/SSPL code in the frozen verifier is an FYI to Legal, not a stop.

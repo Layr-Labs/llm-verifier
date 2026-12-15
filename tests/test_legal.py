@@ -1,4 +1,4 @@
-"""Legal terms: the author decides standard or bespoke, and github renders what Legal requires."""
+"""Legal terms: Part A decides standard or bespoke, and github renders what Legal requires."""
 import json
 from pathlib import Path
 import shutil
@@ -49,29 +49,67 @@ class LegalTerms(unittest.TestCase):
         with self.assertRaisesRegex(VerifierError, code):
             (call or (lambda: scaffold.check(self.root)))()
 
-    def test_init_writes_an_undecided_form_that_check_refuses(self):
-        self.assertTrue(any(e.startswith('challenge-terms.json:') for e in self.report['unfilled']))
+    def test_an_unfinished_form_is_a_reminder_that_holds_back_only_the_legal_section(self):
+        unfinished = ['partA.' + item for item in PART_A] + [
+            'name', 'website', 'requirements', 'openSourceComponents', 'verifier', 'prizeAdministrator',
+            'promoters', 'yukonPoints']
+        self.assertEqual(self.report['legal_terms_pending'], unfinished)
+        self.assertFalse(any(e.startswith('challenge-terms.json:') for e in self.report['unfilled']))
         self.assertFalse((self.root / 'submission/LICENSE').exists())
         starter = json.loads((scaffold.TEMPLATES / 'starter/challenge-terms.json').read_text())
-        self.assertEqual(starter['terms'], 'TODO')
+        self.assertNotIn('terms', starter)
         self.terms(starter)
-        self.refuses('unfilled_todo: challenge-terms.json:name')
+        report = scaffold.check(self.root)
+        self.assertEqual((report['legal_mode'], report['legal_terms_pending']), (None, unfinished))
+        self.assertNotIn('legal_signoff_required', report)
+        scaffold.github(self.root, 'owner/verifier', PIN)
+        self.assertNotIn(BEGIN, self.readme())
+        self.assertFalse((self.root / 'submission/LICENSE').exists())
+        self.assertIsNone(scaffold.check(self.root)['legal_mode'])  # no section yet, so nothing is stale
         self.terms({'terms': 'TODO'})
-        self.refuses('challenge_terms_undecided')
-        self.refuses('challenge_terms_undecided', lambda: scaffold.github(self.root, 'owner/verifier', PIN))
-        self.assertFalse((self.root / 'benchmark.json').exists())
+        self.assertEqual(scaffold.check(self.root)['legal_terms_pending'][:3], ['partA', 'name', 'website'])
+        # Placeholders in other files still refuse.
+        (self.root / 'rules.md').write_bytes((scaffold.TEMPLATES / 'starter/rules.md').read_bytes())
+        self.refuses('unfilled_todo: rules.md')
+
+    def test_part_a_decides_the_mode_and_an_explicit_mode_must_agree(self):
+        terms = json.loads((self.root / 'challenge-terms.json').read_text())
+        del terms['terms']
+        self.terms(terms)
+        report = scaffold.check(self.root)
+        self.assertEqual((report['legal_mode'], report['legal_terms_pending'], report['legal_signoff_required']),
+                         ('standard', [], False))
+        self.terms(terms, terms='bespoke')
+        self.refuses('invalid_challenge_terms: terms')
+        self.terms(terms, terms='maybe')
+        self.refuses('invalid_challenge_terms: terms')
+        bespoke = {**terms, 'partA': {**terms['partA'], 'thirdParties': False}}
+        self.terms(bespoke)
+        self.assertEqual(scaffold.check(self.root)['legal_terms_pending'], ['deviations.thirdParties'])
+        self.terms(bespoke, deviations=[{'item': 'thirdParties', 'reason': 'A partner judges winners.'}])
+        report = scaffold.check(self.root)
+        self.assertEqual((report['legal_mode'], report['legal_terms_pending'], report['legal_signoff_required']),
+                         ('bespoke', [], True))
+        # A bespoke form needs no standard facts, so their placeholders are not unfinished answers.
+        self.terms({**bespoke, 'verifier': 'TODO: Third-Party Verifier name, or none'},
+                   deviations=[{'item': 'thirdParties', 'reason': 'A partner judges winners.'}])
+        self.assertEqual(scaffold.check(self.root)['legal_mode'], 'bespoke')
 
     def test_standard_requires_every_part_a_answer_and_field(self):
         terms = json.loads((self.root / 'challenge-terms.json').read_text())
         self.terms(partA={**terms['partA'], 'licensing': False})
         self.refuses('standard_terms_require_part_a: licensing')
         self.terms(partA={**terms['partA'], 'licensing': None})
+        self.assertEqual(scaffold.check(self.root)['legal_terms_pending'], ['partA.licensing'])
+        self.terms(partA={**terms['partA'], 'licensing': 'yes'})
         self.refuses('invalid_challenge_terms: partA.licensing')
         self.terms(terms, deviations=[{'item': 'licensing', 'reason': 'x'}])
         self.refuses('invalid_challenge_terms: deviations')
+        self.terms(terms, extra='x')
+        self.refuses('object_fields')
         del terms['verifier']
         self.terms(terms)
-        self.refuses('object_fields')
+        self.assertEqual(scaffold.check(self.root)['legal_terms_pending'], ['verifier'])
         for field, value in (('name', 'two\nlines'), ('website', 'https://example.com/toy'),
                              ('promoters', 'none'), ('yukonPoints', 'yes')):
             self.terms({**terms, 'verifier': 'none', field: value})
@@ -85,12 +123,12 @@ class LegalTerms(unittest.TestCase):
 
     def test_bespoke_requires_deviations_that_match_part_a(self):
         self.terms({**BESPOKE, 'deviations': []})
-        self.refuses('bespoke_terms_require_deviations')
+        self.assertEqual(scaffold.check(self.root)['legal_terms_pending'], ['deviations'])
         self.terms({**BESPOKE, 'deviations': [{'item': 'item9', 'reason': 'x'}]})
         self.refuses('invalid_challenge_terms: deviations')
         answers = dict.fromkeys(PART_A, True)
         self.terms({**BESPOKE, 'partA': answers})
-        self.refuses('invalid_challenge_terms: deviations')
+        self.refuses('invalid_challenge_terms: terms')
         self.terms({**BESPOKE, 'partA': {**answers, 'thirdParties': False}})
         self.assertTrue(scaffold.check(self.root)['legal_signoff_required'])
 
@@ -255,6 +293,12 @@ class LegalTerms(unittest.TestCase):
         self.terms({**BESPOKE, 'partA': {**self.terms()['partA'], 'thirdParties': False}})
         self.assertIs(require_submission_license(self.root, candidate), False)
         self.assertEqual(self.intake()[0], 0)
+        # A Part A standard form that stops validating fails closed instead of dropping the rule.
+        terms = json.loads((self.root / 'challenge-terms.json').read_text())
+        self.terms({k: v for k, v in terms.items() if k not in ('terms', 'deviations')},
+                   partA=dict.fromkeys(PART_A, True), website='https://example.com/toy')
+        self.refuses('invalid_challenge_terms: website', lambda: require_submission_license(self.root, candidate))
+        self.assertEqual(self.intake()[0], 2)
 
     def test_a_selected_candidate_needs_its_own_unchanged_license(self):
         scaffold.github(self.root, 'owner/verifier', PIN)
@@ -290,7 +334,12 @@ class LegalDerivation(unittest.TestCase):
             (root / 'submission/LICENSE').write_bytes(LICENSE_TEXT.read_bytes())
             with self.assertRaisesRegex(VerifierError, 'derivation_changed_candidate'):
                 derive(fixture)
+            # Only a complete standard form makes the challenge standard.
             (root / 'challenge-terms.json').write_text(json.dumps({'terms': 'standard'}))
+            with self.assertRaisesRegex(VerifierError, 'derivation_changed_candidate'):
+                derive(fixture)
+            shutil.copyfile(Path(__file__).parent / 'fixtures/toy-starter/challenge-terms.json',
+                            root / 'challenge-terms.json')
             derive(fixture)
 
 if __name__ == '__main__':

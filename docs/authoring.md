@@ -246,11 +246,12 @@ its scientific or computational behavior.
 Every challenge is either **standard**, governed by the shared
 [Standard Challenge Terms of Service](https://yukon.org/standard-challenges/terms) and
 [Privacy Policy](https://yukon.org/standard-challenges/privacy), or **bespoke**, with its own
-documents that Legal reviews before launch. Record the decision in `challenge-terms.json`.
-`check` and `github` refuse `"terms": "TODO"`.
+documents that Legal reviews before launch. Answer Legal's questions in `challenge-terms.json`;
+the answers decide the mode.
 
-A challenge is standard only if all eight Part A questions of Legal's launch guide are true.
-Record each answer under `partA`:
+Record each of the eight Part A answers of Legal's launch guide under `partA`. All eight
+true makes the challenge standard; any false makes it bespoke. You need not write the mode,
+but an explicit `"terms": "standard"` or `"bespoke"` must agree with the answers:
 
 | Key | Part A item | Usually |
 | --- | --- | --- |
@@ -270,9 +271,17 @@ For a standard challenge, also fill in the Part B facts: `name`, `website`
 
 For a bespoke challenge, keep `name` and `website` and list each failed Part A item with
 its reason under `deviations`, for example
-`[{"item": "thirdParties", "reason": "The partner judges winners."}]`. If you keep `partA`,
-the failed answers must match `deviations`. Delete the standard-only fields you do not
-fill in.
+`[{"item": "thirdParties", "reason": "The partner judges winners."}]`. Only false answers
+may have a deviation. The standard-only fields may be deleted or left as `init` wrote them.
+
+Unfinished answers are a reminder, not an error, so the challenge can be built before
+Legal's facts are known. An answer is unfinished while it is `null`, still `init`'s `TODO`
+placeholder, missing, or a false Part A item without a deviation. `check` passes and
+reports `legal_mode` as `null` with the unfinished answers in `legal_terms_pending`, for
+example `["partA.licensing", "name"]`. `github` writes no legal section and leaves
+`submission/LICENSE` alone until none are left. Yukon refuses to launch a challenge whose
+answers are unfinished. Once they are finished, `check` reports `legal_mode` (`"standard"` or
+`"bespoke"`), an empty `legal_terms_pending` and `legal_signoff_required`.
 
 `github` then writes the README section between `llm-verifier:legal:begin` / `end`
 markers, the same way as the solver checklist:
@@ -285,8 +294,9 @@ markers, the same way as the solver checklist:
   unchanged `submission/LICENSE`, since bespoke submissions may be licensed differently,
   and keeps one you edited.
 
-Switching modes replaces the section. Once `benchmark.json` exists, `check` fails with
-`stale_legal_run_github_command` when the section is missing, hand-edited or out of date.
+Switching modes replaces the section. Once `benchmark.json` exists and the answers are
+finished, `check` fails with `stale_legal_run_github_command` when the section is missing,
+hand-edited or out of date.
 In a standard challenge, once `benchmark.json` exists, `check`, `preflight` and evaluation
 intake refuse a candidate whose `LICENSE` is changed or missing. In a bespoke challenge, `check` refuses any "Challenge
 Terms" heading or `standard-challenges` link in the repository's Markdown. Never edit the

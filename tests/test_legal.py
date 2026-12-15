@@ -293,6 +293,12 @@ class LegalTerms(unittest.TestCase):
         self.terms({**BESPOKE, 'partA': {**self.terms()['partA'], 'thirdParties': False}})
         self.assertIs(require_submission_license(self.root, candidate), False)
         self.assertEqual(self.intake()[0], 0)
+        # A Part A standard form that stops validating fails closed instead of dropping the rule.
+        terms = json.loads((self.root / 'challenge-terms.json').read_text())
+        self.terms({k: v for k, v in terms.items() if k not in ('terms', 'deviations')},
+                   partA=dict.fromkeys(PART_A, True), website='https://example.com/toy')
+        self.refuses('invalid_challenge_terms: website', lambda: require_submission_license(self.root, candidate))
+        self.assertEqual(self.intake()[0], 2)
 
     def test_a_selected_candidate_needs_its_own_unchanged_license(self):
         scaffold.github(self.root, 'owner/verifier', PIN)

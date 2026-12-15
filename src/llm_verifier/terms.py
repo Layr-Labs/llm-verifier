@@ -201,9 +201,12 @@ def standard_terms(root):
     try:
         return load_terms(root)["terms"] == "standard"
     except VerifierError:
-        # A form check would refuse: keep the earlier reading of the declared mode.
+        # A form check would refuse. An explicit mode keeps its earlier reading; without one the mode
+        # is unknown, so fail closed rather than drop the LICENSE rule a standard README promises.
         terms = read_json(path)
-        return type(terms) is dict and terms.get("terms") == "standard"
+        if type(terms) is not dict or terms.get("terms", "TODO") == "TODO":
+            raise
+        return terms["terms"] == "standard"
 
 
 def is_license_notice(path):

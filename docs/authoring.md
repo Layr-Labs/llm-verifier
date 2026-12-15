@@ -293,13 +293,19 @@ Terms" heading or `standard-challenges` link in the repository's Markdown. Never
 generated section: change `challenge-terms.json` and rerun `github`.
 
 Set the same mode on the challenge page in Yukon Studio's legal section. Legal is notified
-of every launch. Before publishing, stop and get Legal's sign-off when `check` reports
-`legal_signoff_required: true`: a bespoke challenge, or a party named in Part B items 8 to 10
-(`verifier`, `prizeAdministrator`, `promoters`). Also tell Legal about AGPL or SSPL code in
-the frozen verifier. For a bespoke challenge, draft its Terms of Service and Privacy Policy in
-Google Docs from Legal's templates, guided by your `deviations`. Legal reviews and edits them
-there. Only then paste the finished text into the page's bespoke documents in Studio. Never
-publish first.
+of every launch. `check` reports `legal_signoff_required: true` for a bespoke challenge or a
+party named in Part B items 8 to 10 (`verifier`, `prizeAdministrator`, `promoters`), and only
+the first of those stops for Legal:
+
+- A standard challenge that names an outside party goes ahead. Yukon tells Legal when the
+  challenge's terms name the party.
+- AGPL or SSPL code in the frozen verifier is an FYI for Legal, not a stop: mention it to
+  Legal and carry on.
+- A bespoke challenge stops for Legal. Draft its Terms of Service and Privacy Policy in Google
+  Docs from Legal's templates, linked in Yukon Studio's legal section and in
+  `yukon challenge skill`, guided by your `deviations`. Send the filled drafts to Legal as the
+  templates direct; Legal reviews and edits them there. Paste the text into the page's bespoke
+  documents in Studio only after Legal confirms the drafts are final. Never publish first.
 
 Existing challenges adopt the file by adding it and rerunning `github`. Without the file,
 `check` and `github` behave as before.

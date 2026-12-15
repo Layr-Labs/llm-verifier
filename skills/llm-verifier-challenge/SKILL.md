@@ -28,12 +28,14 @@ Resolve ambiguities affecting scope, eligibility or score meaning before encodin
   bespoke with each failed item and its reason. Unanswered items are a reminder
   (`legal_terms_pending`), not an error, but Yukon will not launch the challenge until they
   are answered. Never hand-edit the generated legal README section.
-  Set the same mode on the Yukon page. Stop for Legal's sign-off before publishing when
-  `check` reports `legal_signoff_required: true` (bespoke, or a party in Part B items 8–10),
-  and flag AGPL/SSPL code in the frozen verifier. For bespoke, draft the challenge's Terms of
-  Service and Privacy Policy in Google Docs from Legal's templates, guided by the recorded
-  deviations; Legal reviews and edits them there. Only then paste the finished text into the
-  Yukon page's bespoke documents in Studio. Never publish first.
+  Set the same mode on the Yukon page. A standard challenge that names a party in Part B
+  items 8–10 goes ahead even though `check` reports `legal_signoff_required: true`; Yukon
+  notifies Legal. AGPL/SSPL code in the frozen verifier is an FYI to Legal, not a stop.
+  A bespoke challenge stops for Legal: draft its Terms of Service and Privacy Policy in Google
+  Docs from Legal's templates (linked in Yukon Studio's legal section and in
+  `yukon challenge skill`), guided by the recorded deviations, send the filled drafts to Legal
+  as the templates direct, and paste the text into the Yukon page's bespoke documents in
+  Studio only after Legal confirms they are final. Never publish first.
 - Run `llm-verifier check --root DIRECTORY`. For custom checkers, prepare the configured
   pinned Docker image and run `llm-verifier test-checkers --root DIRECTORY` without
   model credentials.

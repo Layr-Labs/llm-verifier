@@ -17,7 +17,7 @@ from .input_schema import validate_value
 from .jsonutil import canonical, keys
 from .runner import DockerRunner
 from .scoring import validate_objective_claims
-from .terms import (TERMS, LICENSE, LICENSE_TEXT, is_license_notice, legal_block, load_terms,
+from .terms import (LICENSE, LICENSE_TEXT, is_license_notice, legal_block, load_terms,
                     require_submission_license, signoff_required)
 
 TEMPLATES = Path(__file__).parent / "templates"
@@ -98,8 +98,7 @@ def unfilled(root):
     if type(configured) is str and configured and not os.path.isabs(configured) and ".." not in Path(configured).parts:
         rules = configured
     found = (_found(root, rules, _starter(["rules.md"])) + _found(root, "README.md", _starter(["README.md"]))
-             + _found(root, "verifier.json", _starter(["verifier.json"]))
-             + _found(root, TERMS, _starter([TERMS])))
+             + _found(root, "verifier.json", _starter(["verifier.json"])))
     submission = root / "submission"
     if submission.is_dir() and not submission.is_symlink():
         starter = _starter([str(p.relative_to(TEMPLATES / "starter"))
@@ -204,8 +203,9 @@ def initialize(output, name, model):
             write_bytes(staging / "verifier.json", formatted(config))
             for path, content in solver_documents(staging).items():
                 write_bytes(staging / path, content)
-            # The starter is a form: problem-specific TODOs remain until the author fills them.
-            report = {"unfilled": unfilled(staging)}
+            # The starter is a form: problem-specific TODOs remain until the author fills them. Legal
+            # answers are a reminder rather than a TODO, so building can go on before Legal's facts are known.
+            report = {"unfilled": unfilled(staging), "legal_terms_pending": load_terms(staging)["pending"]}
             os.rename(staging, output)
         finally:
             if staging.exists():
@@ -283,13 +283,21 @@ def check(root):
             raise VerifierError("stale_benchmark_run_github_command")
         readme = Path(root) / "README.md"
         original = read_bytes(readme) if os.path.lexists(readme) else b""
-        if terms is not None and legal_readme(original, terms, config) != original:
+        # An unfinished form has no section yet, so there is nothing to be stale.
+        if terms is not None and terms["terms"] is not None and legal_readme(original, terms, config) != original:
             raise VerifierError("stale_legal_run_github_command")
     if terms is not None and terms["terms"] == "bespoke" and (found := standard_references(root)):
         raise VerifierError("standard_terms_in_bespoke_repo: " + ", ".join(found))
     return {"valid": True, "submission_files": len(files), "checker_cases": len(cases),
             **({"preprocessing": audit} if audit is not None else {}),
-            **({"legal_signoff_required": signoff_required(terms)} if terms is not None else {})}
+            **(legal_report(terms) if terms is not None else {})}
+
+
+def legal_report(terms):
+    """What check reports about the legal form: the mode Part A decided (None while unfinished), the
+    unfinished answers, and, once the form is complete, whether Legal must sign off."""
+    return {"legal_mode": terms["terms"], "legal_terms_pending": terms["pending"],
+            **({"legal_signoff_required": signoff_required(terms)} if terms["terms"] is not None else {})}
 
 
 def github(root, repository, revision):
@@ -314,7 +322,7 @@ def github(root, repository, revision):
     # Validate both documentation targets before changing any generated output.
     documents = solver_documents(root, repository, revision)
     removed = []
-    if terms is not None:
+    if terms is not None and terms["terms"] is not None:
         documents["README.md"] = legal_readme(documents["README.md"], terms, effective["config"])
         if terms["terms"] == "standard":
             documents[LICENSE] = read_bytes(LICENSE_TEXT)

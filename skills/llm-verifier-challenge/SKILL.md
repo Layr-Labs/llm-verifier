@@ -32,10 +32,12 @@ Resolve ambiguities affecting scope, eligibility or score meaning before encodin
   items 8–10 goes ahead even though `check` reports `legal_signoff_required: true`; Yukon
   notifies Legal. AGPL/SSPL code in the frozen verifier is an FYI to Legal, not a stop.
   A bespoke challenge stops for Legal: draft its Terms of Service and Privacy Policy in Google
-  Docs from Legal's templates (linked in Yukon Studio's legal section and in
-  `yukon challenge skill`), guided by the recorded deviations, send the filled drafts to Legal
-  as the templates direct, and paste the text into the Yukon page's bespoke documents in
-  Studio only after Legal confirms they are final. Never publish first.
+  Docs from Legal's templates (linked in Yukon Studio's legal section and printed by
+  `yukon challenge create`), guided by the recorded deviations, then request Legal's review of
+  the drafts in Studio or with `yukon challenge page request-review` (see
+  `yukon challenge skill`). Once Legal approves them in Slack, Yukon saves the final text to
+  the page's draft; publish that draft without editing its documents. Yukon refuses to publish
+  bespoke text Legal has not approved.
 - Run `llm-verifier check --root DIRECTORY`. For custom checkers, prepare the configured
   pinned Docker image and run `llm-verifier test-checkers --root DIRECTORY` without
   model credentials.

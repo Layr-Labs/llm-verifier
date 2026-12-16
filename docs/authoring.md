@@ -312,10 +312,13 @@ the first of those stops for Legal:
 - AGPL or SSPL code in the frozen verifier is an FYI for Legal, not a stop: mention it to
   Legal and carry on.
 - A bespoke challenge stops for Legal. Draft its Terms of Service and Privacy Policy in Google
-  Docs from Legal's templates, linked in Yukon Studio's legal section and in
-  `yukon challenge skill`, guided by your `deviations`. Send the filled drafts to Legal as the
-  templates direct; Legal reviews and edits them there. Paste the text into the page's bespoke
-  documents in Studio only after Legal confirms the drafts are final. Never publish first.
+  Docs from Legal's templates, linked in Yukon Studio's legal section and printed by
+  `yukon challenge create`, guided by your `deviations`, and share each doc as "Anyone with
+  the link" Viewer. Request Legal's review of the drafts from the page's legal section in
+  Studio, or with `yukon challenge page request-review` (see `yukon challenge skill`). Legal
+  edits them in Google Docs and approves them in Slack, and Yukon then saves the final text to
+  the page's draft. Publish that draft without editing its documents: Yukon refuses to publish
+  bespoke text Legal has not approved, so any change needs a new review.
 
 Existing challenges adopt the file by adding it and rerunning `github`. Without the file,
 `check` and `github` behave as before.

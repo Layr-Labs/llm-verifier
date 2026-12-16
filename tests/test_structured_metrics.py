@@ -60,6 +60,16 @@ class StructuredMetricsTests(unittest.TestCase):
             _, score = finalized(root, intake)
             self.assertNotIn('metrics', score)
 
+    def test_accepted_set_without_structured_claims_stays_valid_without_metrics(self):
+        def plain(manifest):
+            for claim in manifest['claims']:
+                claim.pop('structured')
+        with candidate(change=plain, configure=opt_in()) as (root, _, intake):
+            result, score = finalized(root, intake)
+            self.assertTrue(score['valid'])
+            self.assertNotIn('metrics', score)
+            self.assertIsNone(structured_metrics.metrics(result))
+
     def test_validity_only_projection_publishes_no_metrics(self):
         with candidate(configure=opt_in()) as (root, effective, intake):
             initial = pipeline.execute(intake)

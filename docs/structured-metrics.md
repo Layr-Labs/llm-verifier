@@ -60,7 +60,9 @@ Rules:
 - Rejections, simulations and validity-only projections publish no metrics. Valid
   unscored work (`"scores": null`, with `allow_unscored`) does publish them, so a
   Yukon Pareto page with `useForFrontier` can rank by the metrics alone.
-- A mapped claim without a structured object or without `<value>`, or a structured
+- An accepted set with no structured claim at all (for example research with string
+  claims) publishes no metrics and stays valid.
+- Otherwise, a mapped claim without a structured object or without `<value>`, or a structured
   object whose key named in `envelope` has a different value, fails finalization;
   no partial envelope or score is written.
 - The verifier interprets no domain value. Grammar, canonical form and comparison

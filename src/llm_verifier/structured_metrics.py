@@ -97,6 +97,10 @@ def metrics(result):
         return None
     spec = config["structured_metrics"]
     accepted = {r["claim"]: r for r in data["accepted_structured_claims"]}
+    # Accepted research with no structured claim at all has nothing to publish and
+    # stays a valid result; a set that maps some claims but not others fails closed.
+    if not accepted:
+        return None
     resources = {}
     for entry in spec["resources"]:
         record = accepted.get(entry["claim"])

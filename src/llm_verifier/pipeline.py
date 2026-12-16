@@ -209,6 +209,9 @@ def review_material(intake, initial, initial_review=None, followup=None, *, sche
         protected[structured.ACKNOWLEDGMENT] = digest(claim_records)
         evidence["structured_claims"] = claim_records
         system += structured.REVIEW_INSTRUCTIONS
+    if structured_metrics.enabled(config):
+        protected["structured_metrics"] = config["structured_metrics"]
+        system += structured_metrics.REVIEW_INSTRUCTIONS
     if any(prior["provenance"]["policy_id"] == "exploratory-v1" for prior in prior_results):
         system += EXPLORATORY_REUSE
     unavailable = [ref for ref in (data["prior_snapshot"]["references"] if data["prior_snapshot"] else []) if "unavailable" in ref]

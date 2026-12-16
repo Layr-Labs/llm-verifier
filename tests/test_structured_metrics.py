@@ -80,6 +80,34 @@ class StructuredMetricsTests(unittest.TestCase):
                 self.assertFalse((root/'score.json').exists())
                 self.assertFalse((root/'dossier.json').exists())
 
+    def test_review_sees_the_map_and_match_pins_reordered_claims(self):
+        def labelled(manifest):
+            for claim, key in zip(manifest['claims'], KEYS):
+                claim['structured']['resource'] = key
+        pinned = [{'claim': i, 'key': k, 'match': {'resource': k}} for i, k in enumerate(KEYS)]
+        with candidate(change=labelled, configure=opt_in(resources=pinned)) as (root, _, intake):
+            initial = pipeline.execute(intake)
+            messages, _, _ = pipeline.review_material(intake, initial)
+            self.assertIn('MANDATORY STRUCTURED METRICS MAP', messages[0]['content'])
+            self.assertIn('"structured_metrics":{"envelope"', messages[0]['content'])
+            _, score = finalized(root, intake)
+            self.assertEqual(set(score['metrics']['dcp']['resources']), set(KEYS))
+
+        def swapped(manifest):
+            labelled(manifest)
+            manifest['claims'][1], manifest['claims'][2] = manifest['claims'][2], manifest['claims'][1]
+        with candidate(change=swapped, configure=opt_in(resources=pinned)) as (root, _, intake):
+            with self.assertRaisesRegex(VerifierError, 'resource_mismatch'):
+                finalized(root, intake)
+            self.assertFalse((root/'score.json').exists())
+        with candidate(configure=opt_in()) as (root, _, intake):
+            messages, _, _ = pipeline.review_material(intake, pipeline.execute(intake))
+            self.assertIn('MANDATORY STRUCTURED METRICS MAP', messages[0]['content'])
+        with candidate() as (root, _, intake):
+            messages, _, _ = pipeline.review_material(intake, pipeline.execute(intake))
+            self.assertNotIn('STRUCTURED METRICS MAP', messages[0]['content'])
+            self.assertNotIn('"structured_metrics"', ''.join(m['content'] for m in messages))
+
     def test_closed_protected_configuration(self):
         with example() as (root, _, _):
             raw = read_json(root/'verifier.json')
@@ -94,6 +122,10 @@ class StructuredMetricsTests(unittest.TestCase):
             mapping(resources=[{'claim': 0, 'key': 'a'}, {'claim': 0, 'key': 'b'}]),
             mapping(resources=[{'claim': 0, 'key': 'a'}, {'claim': 1, 'key': 'a'}]),
             mapping(resources=[{'claim': -1, 'key': 'a'}]), {**mapping(), 'extra': 1},
+            mapping(resources=[{'claim': 0, 'key': 'a', 'match': {}}]),
+            mapping(resources=[{'claim': 0, 'key': 'a', 'match': {'bound': 'x'}}]),
+            mapping(resources=[{'claim': 0, 'key': 'a', 'match': {'resource': 'has space'}}]),
+            mapping(resources=[{'claim': 0, 'key': 'a', 'match': {'resource': 1}}]),
         ]
         for spec in bad:
             with self.subTest(spec=spec), self.assertRaises(VerifierError):

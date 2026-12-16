@@ -1009,6 +1009,29 @@
               "key": {
                 "type": "string",
                 "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+              },
+              "match": {
+                "type": "object",
+                "minProperties": 1,
+                "maxProperties": 8,
+                "description": "Fields the claim's structured object must carry with exactly these values, pinning which resource each claim index holds; a mismatch fails finalization.",
+                "propertyNames": {
+                  "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$",
+                  "not": {
+                    "enum": [
+                      "intake_sha256",
+                      "dossier_sha256",
+                      "resources",
+                      "constructor",
+                      "prototype",
+                      "__proto__"
+                    ]
+                  }
+                },
+                "additionalProperties": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,159}$"
+                }
               }
             }
           }

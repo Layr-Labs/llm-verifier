@@ -19,6 +19,16 @@ LABEL = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,159}")
 RESERVED = {"intake_sha256", "dossier_sha256", "resources", "constructor", "prototype", "__proto__"}
 RECORD_FIELDS = {"statement", "source_sha256", "evidence"}
 
+REVIEW_INSTRUCTIONS = """MANDATORY STRUCTURED METRICS MAP structured-metrics-v1.
+The protected structured_metrics map publishes the accepted structured value of
+each listed original claim index under the listed metric key, with any listed
+match fields. valid=true additionally attests that EVERY mapped claim index is the
+claim for the resource its key names, so its value is published under the right
+key. If a mapped claim index holds a different resource, the claims are out of the
+order this map requires, or a mapped claim lacks the value or match fields, reject
+the original claim set. Never re-map, reorder or repair claims to fit the map.
+"""
+
 
 def _key(value, code):
     if type(value) is not str or not KEY.fullmatch(value) or value in RESERVED:
@@ -53,10 +63,17 @@ def validate_config(config):
     if type(resources) is not list or not 1 <= len(resources) <= 16:
         raise VerifierError("structured_metrics_resources")
     for entry in resources:
-        keys(entry, {"claim", "key"})
+        keys(entry, {"claim", "key"}, {"match"})
         if type(entry["claim"]) is not int or not 0 <= entry["claim"] < 256:
             raise VerifierError("structured_metrics_resources")
         _key(entry["key"], "structured_metrics_resources")
+        match = entry.get("match", {})
+        if type(match) is not dict or ("match" in entry and not 1 <= len(match) <= 8):
+            raise VerifierError("structured_metrics_match")
+        for name, value in match.items():
+            _key(name, "structured_metrics_match")
+            if name == spec["value"] or type(value) is not str or not LABEL.fullmatch(value):
+                raise VerifierError("structured_metrics_match")
     if (len({e["claim"] for e in resources}) != len(resources)
             or len({e["key"] for e in resources}) != len(resources)):
         raise VerifierError("structured_metrics_duplicate_resource")
@@ -86,6 +103,11 @@ def metrics(result):
         claimed = record["structured"]
         if any(name in claimed and claimed[name] != value for name, value in spec["envelope"].items()):
             raise VerifierError("structured_metrics_envelope_mismatch")
+        # The claim index is the candidate's order: a protected match pins which
+        # resource each index must carry, so a reordered set cannot be published
+        # under another resource's key.
+        if any(claimed.get(name) != value for name, value in entry.get("match", {}).items()):
+            raise VerifierError("structured_metrics_resource_mismatch")
         resources[entry["key"]] = {
             "statement": record["statement"], spec["value"]: claimed[spec["value"]],
             "source_sha256": record["source_sha256"], "evidence": record["evidence"],

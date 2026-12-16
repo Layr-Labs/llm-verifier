@@ -16,7 +16,8 @@ challenge-specific export job.
                "scope": "pir-two-server-db-bit-length", "model": "pir-uniform-bit-ram-v1",
                "notation": "big-o"},
   "value": "bound",
-  "resources": [{"claim": 1, "key": "storage"}, {"claim": 4, "key": "server_work"}]
+  "resources": [{"claim": 1, "key": "storage", "match": {"resource": "S"}},
+                {"claim": 4, "key": "server_work", "match": {"resource": "U"}}]
 }
 ```
 
@@ -34,6 +35,18 @@ records of `pipeline.accepted_structured_claims`; `<value>` is copied byte for b
 from the reviewed structured object. `dossier_sha256` is the sealed dossier written
 beside the score, which itself is unchanged by this option: the metrics are a pure
 function of it, recomputable with `structured_metrics.metrics(dossier)`.
+
+Claim indexes are the candidate's claim order, so the map is also reviewed and,
+optionally, pinned:
+
+- When enabled, the protected map is part of the review payload, and the review
+  instructions require `valid=true` to attest that every mapped index holds the
+  resource its key names; a set out of the required order is rejected.
+- A resource's optional `match` (1–8 fields) is checked again in `finalize`: the
+  claim's structured object must carry each field with exactly that value, or
+  finalization fails (`structured_metrics_resource_mismatch`). With a match on a
+  per-claim resource label, a reordered set cannot be published under another
+  resource's key even if review missed it.
 
 Rules:
 

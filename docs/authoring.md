@@ -316,9 +316,10 @@ the first of those stops for Legal:
   `yukon challenge create`, guided by your `deviations`, and share each doc as "Anyone with
   the link" Viewer. Request Legal's review of the drafts from the page's legal section in
   Studio, or with `yukon challenge page request-review` (see `yukon challenge skill`). Legal
-  edits them in Google Docs and approves them in Slack, and Yukon then saves the final text to
-  the page's draft. Publish that draft without editing its documents: Yukon refuses to publish
-  bespoke text Legal has not approved, so any change needs a new review.
+  edits them in Google Docs and approves them in Slack. From then on Yukon publishes Legal's
+  final text with the page, and Legal's later edits to those docs reach the page at Yukon's
+  next deploy. Publish the page as usual and never paste or edit its documents: Yukon replaces
+  them with Legal's text.
 
 Existing challenges adopt the file by adding it and rerunning `github`. Without the file,
 `check` and `github` behave as before.

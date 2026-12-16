@@ -35,9 +35,9 @@ Resolve ambiguities affecting scope, eligibility or score meaning before encodin
   Docs from Legal's templates (linked in Yukon Studio's legal section and printed by
   `yukon challenge create`), guided by the recorded deviations, then request Legal's review of
   the drafts in Studio or with `yukon challenge page request-review` (see
-  `yukon challenge skill`). Once Legal approves them in Slack, Yukon saves the final text to
-  the page's draft; publish that draft without editing its documents. Yukon refuses to publish
-  bespoke text Legal has not approved.
+  `yukon challenge skill`). Once Legal approves them in Slack, Yukon publishes Legal's final
+  text with the page, and Legal's later edits at Yukon's next deploy. Publish the page as usual;
+  never paste or edit its documents, since Yukon replaces them with Legal's text.
 - Run `llm-verifier check --root DIRECTORY`. For custom checkers, prepare the configured
   pinned Docker image and run `llm-verifier test-checkers --root DIRECTORY` without
   model credentials.

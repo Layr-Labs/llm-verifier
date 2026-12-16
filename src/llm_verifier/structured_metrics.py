@@ -95,6 +95,14 @@ def metrics(result):
     # scores: null and still publishes, so a challenge can rank by metrics alone.
     if "scores" not in data["yukon_projection"]:
         return None
+    # A valid unscored projection can also mean "accepted, but not eligible for a
+    # score": a required score check unsatisfied, or a declared score outside its
+    # bounds. Metrics must not let such a result rank where scores could not.
+    gate = data.get("score_gate", {})
+    if not gate.get("satisfied", True):
+        return None
+    if any(b["status"] not in ("ready", "unavailable") for b in gate.get("bindings", [])):
+        return None
     spec = config["structured_metrics"]
     accepted = {r["claim"]: r for r in data["accepted_structured_claims"]}
     # Accepted research with no structured claim at all has nothing to publish and

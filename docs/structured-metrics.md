@@ -57,7 +57,11 @@ Rules:
   is not `statement`, `source_sha256` or `evidence`. Envelope values are
   identifiers `[A-Za-z0-9][A-Za-z0-9._:-]{0,159}`; 1–16 envelope fields and 1–16
   resources with distinct claims and keys.
-- Rejections, simulations and validity-only projections publish no metrics. Valid
+- Rejections, simulations and validity-only projections publish no metrics. Neither
+  does an accepted result that is ineligible for a score: a required score check
+  unsatisfied (`score_gate.satisfied` false) or a declared score outside its
+  protected bounds. Score sources with no declared score (`unavailable`) stay
+  eligible, which is what a metrics-only edition uses. Valid
   unscored work (`"scores": null`, with `allow_unscored`) does publish them, so a
   Yukon Pareto page with `useForFrontier` can rank by the metrics alone.
 - An accepted set with no structured claim at all (for example research with string

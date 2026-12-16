@@ -70,6 +70,26 @@ class StructuredMetricsTests(unittest.TestCase):
             self.assertNotIn('metrics', score)
             self.assertIsNone(structured_metrics.metrics(result))
 
+    def test_unsatisfied_score_gate_publishes_no_metrics(self):
+        with candidate(configure=opt_in()) as (root, _, intake):
+            initial = pipeline.execute(intake)
+            first, _ = judge(intake, initial, verdict(intake))
+            result = pipeline.dossier(intake, initial, first)
+            fake = copy.deepcopy(result)
+            fake['data']['yukon_projection'] = {'valid': True, 'scores': None}
+            self.assertIsNotNone(structured_metrics.metrics(fake))
+            # A required score check that did not pass: no score, so no metrics either.
+            fake['data']['score_gate'] = {'satisfied': False, 'required': [
+                {'check': 'witness', 'declared_input_sha256': None, 'status': 'missing_declaration', 'passing_runs': []}]}
+            self.assertIsNone(structured_metrics.metrics(fake))
+            # A declared score outside its protected bounds is likewise ineligible.
+            fake['data']['score_gate'] = {'satisfied': True, 'required': [], 'bindings': [
+                {'objective': 'x', 'status': 'below_minimum'}]}
+            self.assertIsNone(structured_metrics.metrics(fake))
+            # Score sources with no declared score (a metrics-only edition) stay eligible.
+            fake['data']['score_gate']['bindings'][0]['status'] = 'unavailable'
+            self.assertIsNotNone(structured_metrics.metrics(fake))
+
     def test_validity_only_projection_publishes_no_metrics(self):
         with candidate(configure=opt_in()) as (root, effective, intake):
             initial = pipeline.execute(intake)

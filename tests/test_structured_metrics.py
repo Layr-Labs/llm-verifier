@@ -68,6 +68,9 @@ class StructuredMetricsTests(unittest.TestCase):
             fake = copy.deepcopy(result)
             fake['data']['yukon_projection'] = {'valid': True, 'reason': 'x'}
             self.assertIsNone(structured_metrics.metrics(fake))
+            # Valid unscored (scores: null) still publishes: metrics-only ranking.
+            fake['data']['yukon_projection'] = {'valid': True, 'scores': None}
+            self.assertEqual(set(structured_metrics.metrics(fake)['dcp']['resources']), set(KEYS))
 
     def test_contradicting_or_missing_structured_data_fails_closed(self):
         envelope = dict(ENVELOPE, notation='explicit')

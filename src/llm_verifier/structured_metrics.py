@@ -83,7 +83,7 @@ def metrics(result):
     """The metrics object for a sealed, already-verified dossier, or None.
 
     None unless the organizer opted in, the review accepted the whole claim
-    set, and the requested projection carries scores. A missing claim, missing
+    set, and the requested projection carries a scores field (a tuple or null). A missing claim, missing
     value or a structured object contradicting the protected envelope fails
     closed instead of publishing a partial envelope.
     """
@@ -91,7 +91,9 @@ def metrics(result):
     config = data["phases"][0]["data"]["effective"]["config"]
     if not enabled(config) or result["simulation"] or not data["judgment"]["valid"]:
         return None
-    if data["yukon_projection"].get("scores") is None:
+    # A validity-only projection omits "scores"; a valid unscored one carries
+    # scores: null and still publishes, so a challenge can rank by metrics alone.
+    if "scores" not in data["yukon_projection"]:
         return None
     spec = config["structured_metrics"]
     accepted = {r["claim"]: r for r in data["accepted_structured_claims"]}

@@ -21,7 +21,8 @@ challenge-specific export job.
 }
 ```
 
-On an accepted, non-simulated dossier whose projection carries scores, `finalize`
+On an accepted, non-simulated dossier whose projection requests scores (a tuple, or
+`null` for valid unscored work), `finalize`
 writes:
 
 ```text
@@ -56,7 +57,9 @@ Rules:
   is not `statement`, `source_sha256` or `evidence`. Envelope values are
   identifiers `[A-Za-z0-9][A-Za-z0-9._:-]{0,159}`; 1–16 envelope fields and 1–16
   resources with distinct claims and keys.
-- Rejections, simulations and validity-only projections publish no metrics.
+- Rejections, simulations and validity-only projections publish no metrics. Valid
+  unscored work (`"scores": null`, with `allow_unscored`) does publish them, so a
+  Yukon Pareto page with `useForFrontier` can rank by the metrics alone.
 - A mapped claim without a structured object or without `<value>`, or a structured
   object whose key named in `envelope` has a different value, fails finalization;
   no partial envelope or score is written.

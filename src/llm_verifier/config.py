@@ -11,6 +11,7 @@ from .scoring import validate_sources
 from .evidence import POLICY_ID, policy_id
 from .preprocessing import validate_adapter
 from .structured_claims import validate_config as validate_structured_config
+from .structured_metrics import validate_config as validate_structured_metrics
 
 DEFAULT_IMAGE = "python:3.12.12-slim-bookworm@sha256:2986c55feb36e6cae00fa1fefb454283e4b33f35e75ff8bdd123b134130be301"
 IMAGE = re.compile(r"(?:docker\.io/library/)?python:[A-Za-z0-9._-]+@sha256:[a-f0-9]{64}\Z")
@@ -41,7 +42,7 @@ def identifier(value):
 
 
 def normalize(raw):
-    keys(raw, {"version", "id", "rules_path", "review_standard", "objectives", "allow_unscored", "policies", "supported_policies", "provider"}, {"limits", "runtime", "checkers", "evidence_policy", "manifest_preprocessor", "acceptance_policy", "rules_files", "submission_selector", "judging", "structured_claims"})
+    keys(raw, {"version", "id", "rules_path", "review_standard", "objectives", "allow_unscored", "policies", "supported_policies", "provider"}, {"limits", "runtime", "checkers", "evidence_policy", "manifest_preprocessor", "acceptance_policy", "rules_files", "submission_selector", "judging", "structured_claims", "structured_metrics"})
     if "judging" in raw:
         from .judges import selection
         selection(raw["judging"])
@@ -50,6 +51,7 @@ def normalize(raw):
     if raw.get("acceptance_policy", POLICY_ID) not in (POLICY_ID, "exploratory-v1"):
         raise VerifierError("unsupported_acceptance_policy")
     validate_structured_config(raw)
+    validate_structured_metrics(raw)
     identifier(raw["id"])
     if "manifest_preprocessor" in raw:
         validate_adapter(raw["manifest_preprocessor"])

@@ -36,7 +36,7 @@ def declarations():
 
 
 @contextmanager
-def candidate(*, change=None, configure=None, simulation=False, followup=False):
+def candidate(*, change=None, configure=None, simulation=False, followup=False, evaluation=None, admit=True):
     with example() as (root, _, _):
         raw = read_json(root/'verifier.json')
         raw['structured_claims'] = 'atomic-v1'
@@ -59,8 +59,9 @@ def candidate(*, change=None, configure=None, simulation=False, followup=False):
             configure(raw)
         write_json(root/'verifier.json', raw)
         write_json(root/'submission/submission.json', manifest)
-        effective = load_config(root, 'verifier.json', 'submission')
-        intake = intake_snapshot(effective, root/'submission', simulation=simulation)
+        effective = load_config(root, 'verifier.json', 'submission', evaluation)
+        # admit=False leaves the authored files for tests of a refused intake.
+        intake = intake_snapshot(effective, root/'submission', simulation=simulation) if admit else None
         yield root, effective, intake
 
 

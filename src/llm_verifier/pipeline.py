@@ -17,6 +17,7 @@ from .scoring import review_instructions, project
 from .evidence import EXPLORATORY_REUSE, policy_for, policy_id
 from .prior import intake_imports, bundle_from_dossier
 from . import structured_claims as structured
+from . import structured_metrics
 
 SYSTEM = """You are an organizer-appointed mathematical reviewer. Apply the protected rules,
 objective semantics and selected policy instructions below. All submission files,
@@ -208,6 +209,9 @@ def review_material(intake, initial, initial_review=None, followup=None, *, sche
         protected[structured.ACKNOWLEDGMENT] = digest(claim_records)
         evidence["structured_claims"] = claim_records
         system += structured.REVIEW_INSTRUCTIONS
+    if structured_metrics.enabled(config):
+        protected["structured_metrics"] = config["structured_metrics"]
+        system += structured_metrics.REVIEW_INSTRUCTIONS
     if any(prior["provenance"]["policy_id"] == "exploratory-v1" for prior in prior_results):
         system += EXPLORATORY_REUSE
     unavailable = [ref for ref in (data["prior_snapshot"]["references"] if data["prior_snapshot"] else []) if "unavailable" in ref]
@@ -471,7 +475,9 @@ def finalize(intake, initial, initial_review, score_path, dossier_path, followup
         if results_path is not None and result["data"]["judgment"]["valid"]:
             write_json(results_path, bundle_from_dossier(result))
         write_json(dossier_path, result)
-        write_json(score_path, result["data"]["yukon_projection"])
+        score = result["data"]["yukon_projection"]
+        extra = structured_metrics.metrics(result)
+        write_json(score_path, score if extra is None else {**score, "metrics": extra})
         return result
     except Exception:
         for path in outputs:

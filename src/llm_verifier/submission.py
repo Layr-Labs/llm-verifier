@@ -9,6 +9,7 @@ from .prior import references
 from .jsonutil import canonical, keys, loads, text
 from .preprocessing import preprocess
 from .structured_claims import enabled as structured_enabled
+from .structured_metrics import validate_claims as validate_metric_claims
 
 
 def preflight_manifest(files, config, *, committee=None):
@@ -17,6 +18,7 @@ def preflight_manifest(files, config, *, committee=None):
     manifest = manifest_from(effective_files, config["limits"], config.get("checkers", []),
                              allow_structured=structured_enabled(config))
     validate_objective_claims(config["objectives"], manifest["claims"], effective_files)
+    validate_metric_claims(config, manifest["claims"])
     if ("judging" in config) != (committee is not None):
         raise VerifierError("judge_configuration_required")
     # Use the actual member formats, including roles that cannot request inputs.

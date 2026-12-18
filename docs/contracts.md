@@ -147,8 +147,12 @@ are hidden by field projection. See [checker bindings and gate](checkers.md). Va
 Scores-only emits just `scores` and still requires a legitimate valid claim;
 otherwise it fails, preserving previous platform evidence. Null is explicit.
 Dossier/provenance is uploaded separately and does not add fields to the Yukon
-artifact. One logical evaluation is produced despite multiple model/execution
-phases. Infrastructure failures leave no stale final score at the requested path.
+artifact. The one optional addition is `metrics`, written only when protected
+configuration opts in with [`structured_metrics`](structured-metrics.md) and an
+accepted, non-simulated, score-eligible result requests `scores`. The dossier's
+`yukon_projection` never contains it: `metrics` is derived from the sealed
+dossier. Consumers must accept an artifact without it. One logical evaluation is
+produced despite multiple model/execution phases. Infrastructure failures leave no stale final score at the requested path.
 
 ## Current score sources and reusable results
 

@@ -964,25 +964,31 @@
         "value",
         "resources"
       ],
-      "description": "Opt-in score-artifact metrics copied from accepted structured claims; requires structured_claims atomic-v1. See structured-metrics.md.",
+      "description": "Opt-in score-artifact metrics copied from accepted structured claims; requires structured_claims atomic-v1. See structured-metrics.md. llm_verifier.structured_metrics additionally enforces relational rules: distinct resource claims, distinct resource keys, no match field with the same name as value, and no match field also in envelope with a different value.",
       "properties": {
         "version": {
           "const": "structured-metrics-v1"
         },
         "path": {
-          "type": "string",
-          "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+          "$ref": "#/$defs/metricKey"
         },
         "value": {
-          "type": "string",
-          "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+          "$ref": "#/$defs/metricKey",
+          "not": {
+            "enum": [
+              "statement",
+              "source_sha256",
+              "evidence"
+            ]
+          },
+          "description": "Structured-object field copied into each resource; also never a published record field."
         },
         "envelope": {
           "type": "object",
           "minProperties": 1,
           "maxProperties": 16,
           "propertyNames": {
-            "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+            "$ref": "#/$defs/metricKey"
           },
           "additionalProperties": {
             "type": "string",
@@ -1004,29 +1010,19 @@
               "claim": {
                 "type": "integer",
                 "minimum": 0,
-                "maximum": 255
+                "maximum": 31,
+                "description": "Original claim index; submissions carry at most 32 claims."
               },
               "key": {
-                "type": "string",
-                "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+                "$ref": "#/$defs/metricKey"
               },
               "match": {
                 "type": "object",
                 "minProperties": 1,
                 "maxProperties": 8,
-                "description": "Fields the claim's structured object must carry with exactly these values, pinning which resource each claim index holds; a mismatch fails finalization.",
+                "description": "Fields the claim's structured object must carry with exactly these values, pinning which resource each claim index holds; a mismatch refuses the submission at admission. No field may have the same name as value, and a field also in envelope must have the envelope's value (both enforced at runtime).",
                 "propertyNames": {
-                  "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$",
-                  "not": {
-                    "enum": [
-                      "intake_sha256",
-                      "dossier_sha256",
-                      "resources",
-                      "constructor",
-                      "prototype",
-                      "__proto__"
-                    ]
-                  }
+                  "$ref": "#/$defs/metricKey"
                 },
                 "additionalProperties": {
                   "type": "string",
@@ -1034,7 +1030,8 @@
                 }
               }
             }
-          }
+          },
+          "description": "Distinct claims and distinct keys (enforced at runtime, not by this schema)."
         }
       }
     }
@@ -1163,6 +1160,21 @@
         "persona",
         "stage"
       ]
+    },
+    "metricKey": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$",
+      "not": {
+        "enum": [
+          "intake_sha256",
+          "dossier_sha256",
+          "resources",
+          "constructor",
+          "prototype",
+          "__proto__"
+        ]
+      },
+      "description": "Published metrics key; never a reserved envelope or prototype name."
     }
   }
 }

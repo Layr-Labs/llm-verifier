@@ -56,9 +56,10 @@ def response_capture(body, secret=""):
         return bounded_capture(result)
     if type(value) is not dict:
         return result
-    for key in ("id", "model"):
+    # OpenRouter returns vendor-qualified model IDs; response IDs stay unqualified.
+    for key, pattern in (("id", r"[A-Za-z0-9_.:-]{1,200}"), ("model", r"[A-Za-z0-9_.:/-]{1,200}")):
         item = value.get(key)
-        if type(item) is str and re.fullmatch(r"[A-Za-z0-9_.:-]{1,200}", item):
+        if type(item) is str and re.fullmatch(pattern, item):
             result[key] = redact(item, secret)
     usage = value.get("usage")
     if type(usage) is dict:

@@ -14,7 +14,7 @@ from llm_verifier.files import read_json
 from llm_verifier.jsonutil import canonical, digest, loads
 from llm_verifier.judges import member_provider
 from llm_verifier.provider import HttpResponse, HttpTransport, Provider, _http_worker, provider_endpoint
-from tests.support import completion, example, reseal
+from tests.support import REPO, completion, example, reseal
 from tests.test_committees import PROFILE, committee, sequence
 
 ROUTER = {"name": "openrouter", "model": "vendor/test-model"}
@@ -61,6 +61,13 @@ class Selection(unittest.TestCase):
             with self.subTest(raw=raw), self.assertRaisesRegex(VerifierError, "^" + code + "$"):
                 normalize_provider(raw)
 
+    def test_every_schema_documents_the_same_member_provider_settings(self):
+        from llm_verifier.judges import MEMBER_SETTINGS
+        definitions = [read_json(REPO / "docs" / name)["$defs"]["judgeProvider"]
+                       for name in ("config.schema.json", "judging.schema.json", "judge-catalog.schema.json")]
+        self.assertTrue(all(d == definitions[0] for d in definitions))
+        self.assertEqual(set(definitions[0]["properties"]), MEMBER_SETTINGS)
+
     def test_members_switching_provider_name_their_model_and_drop_foreign_settings(self):
         base = normalize_provider({"model": "test-model", "background": True, "reasoning_effort": "high"})
         with self.assertRaisesRegex(VerifierError, "judge_member_provider_model_required"):
@@ -93,6 +100,12 @@ class Requests(unittest.TestCase):
         self.assertEqual((provenance["provider"], provenance["endpoint"], provenance["returned_model"]),
                          ("openrouter", "https://openrouter.ai/api/v1/chat/completions", "vendor/test-model-2026"))
         self.assertEqual(provenance["provider_config_sha256"], digest(config))
+
+    def test_failure_capture_keeps_qualified_models_but_not_qualified_ids(self):
+        from llm_verifier.diagnostics import response_capture
+        captured = response_capture(canonical({"id": "gen/1", "model": "vendor/test-model", "usage": {}}))
+        self.assertEqual(captured.get("model"), "vendor/test-model")
+        self.assertNotIn("id", captured)
 
     def test_each_provider_reads_only_its_registered_key(self):
         with patch.dict("os.environ", {"OPENAI_API_KEY": "openai-only", "OPENROUTER_API_KEY": ""}):

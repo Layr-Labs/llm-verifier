@@ -413,12 +413,21 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "name": {
+          "enum": [
+            "openai",
+            "openrouter"
+          ],
+          "default": "openai",
+          "description": "Registered provider with a fixed endpoint and credential variable (OPENAI_API_KEY or OPENROUTER_API_KEY). Omission is openai."
+        },
         "model": {
           "type": "string",
-          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$",
+          "pattern": "^(?:[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}|[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}/[A-Za-z0-9][A-Za-z0-9_.:-]{0,99})$",
           "not": {
             "pattern": "^(?:[Aa][Uu][Tt][Oo]|[Dd][Ee][Ff][Aa][Uu][Ll][Tt])$"
-          }
+          },
+          "description": "OpenAI IDs are unqualified; OpenRouter IDs are vendor/model and never openrouter/*."
         },
         "reasoning_effort": {
           "type": "string",
@@ -465,7 +474,25 @@
         },
         "background": {
           "type": "boolean",
-          "description": "Opt in to bounded Responses background polling with store=false."
+          "description": "OpenAI only: opt in to bounded Responses background polling with store=false."
+        },
+        "zdr": {
+          "type": "boolean",
+          "default": true,
+          "description": "OpenRouter only: route to zero-data-retention upstreams."
+        },
+        "data_collection": {
+          "enum": [
+            "allow",
+            "deny"
+          ],
+          "default": "deny",
+          "description": "OpenRouter only: upstream data-collection policy."
+        },
+        "upstream": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,63}(?:/[a-z0-9][a-z0-9._-]{0,63})?$",
+          "description": "OpenRouter only: pin one upstream provider slug."
         }
       },
       "required": []

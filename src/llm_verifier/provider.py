@@ -1,4 +1,4 @@
-"""Bounded OpenAI adapter. Transport failures never become judgments."""
+"""Bounded adapters for fixed providers. Transport failures never become judgments."""
 
 from dataclasses import dataclass
 import http.client
@@ -14,6 +14,12 @@ from .errors import InfrastructureError, VerifierError
 from .background import ENDPOINT as BACKGROUND_ENDPOINT, ERRORS as BACKGROUND_ERRORS, request_background
 from .jsonutil import canonical, digest, loads
 
+# Reviewed registry of fixed endpoints. Configuration selects a name, never a
+# host, path or credential variable, so the judge key only reaches these hosts.
+PROVIDERS = {
+    "openai": {"host": "api.openai.com", "path": "/v1/chat/completions", "key": "OPENAI_API_KEY"},
+    "openrouter": {"host": "openrouter.ai", "path": "/api/v1/chat/completions", "key": "OPENROUTER_API_KEY"},
+}
 ENDPOINT = "https://api.openai.com/v1/chat/completions"
 # One credentialed job must remain below the hosted 30-minute job deadline.
 MAX_REVIEW_SECONDS = 1200
@@ -21,8 +27,20 @@ TRANSPORT_ERRORS = frozenset({"provider_timeout", "provider_response_limit", "pr
                               "provider_connection_closed"}) | BACKGROUND_ERRORS
 
 
+def provider_name(config):
+    # Omission means OpenAI, preserving historical configuration bytes and hashes.
+    return config.get("name", "openai")
+
+
 def provider_endpoint(config):
-    return BACKGROUND_ENDPOINT if config.get("background", False) else ENDPOINT
+    if config.get("background", False):
+        return BACKGROUND_ENDPOINT
+    spec = PROVIDERS[provider_name(config)]
+    return "https://" + spec["host"] + spec["path"]
+
+
+def credential_variables():
+    return tuple(spec["key"] for spec in PROVIDERS.values())
 
 
 @dataclass
@@ -32,11 +50,18 @@ class HttpResponse:
 
 
 class HttpTransport:
-    def _request_in_child(self, body, api_key, timeout, limit, *, method="POST", path="/v1/chat/completions"):
+    def __init__(self, name="openai"):
+        if name not in PROVIDERS:
+            raise InfrastructureError("provider_unsupported")
+        self.name = name
+
+    def _request_in_child(self, body, api_key, timeout, limit, *, method="POST", path=None):
         # http.client does not automatically follow redirects (unlike urlopen).
         # Each read updates the socket timeout to the remaining wall budget.
         deadline = time.monotonic() + timeout
-        conn = http.client.HTTPSConnection("api.openai.com", timeout=timeout)
+        spec = PROVIDERS[self.name]
+        path = spec["path"] if path is None else path
+        conn = http.client.HTTPSConnection(spec["host"], timeout=timeout)
         response = None
         output = bytearray()
         def failure(code):
@@ -93,7 +118,7 @@ class HttpTransport:
                                        str(Path(__file__).resolve().parent.parent)],
                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                 env={"PATH": os.defpath, "LANG": "C.UTF-8"})
-            metadata = canonical({"key": api_key, "timeout": timeout, "limit": limit}) + b"\n"
+            metadata = canonical({"key": api_key, "timeout": timeout, "limit": limit, "name": self.name}) + b"\n"
             remaining = timeout - (time.monotonic() - started)
             if remaining <= 0:
                 raise subprocess.TimeoutExpired("provider_worker", timeout)
@@ -144,8 +169,9 @@ def _http_worker():
         body = sys.stdin.buffer.read(16 * 1024 * 1024 + 1)
         if len(body) > 16 * 1024 * 1024:
             raise ValueError()
-        transport = HttpTransport()
-        if loads(body, limit=16 * 1024 * 1024).get("background") is True:
+        name = metadata.get("name", "openai")
+        transport = HttpTransport(name)
+        if name == "openai" and loads(body, limit=16 * 1024 * 1024).get("background") is True:
             response = HttpResponse(*request_background(body, metadata["key"], metadata["timeout"],
                                                        metadata["limit"], transport._request_in_child))
         else:
@@ -167,13 +193,14 @@ def _http_worker():
         raise SystemExit(1) from None
 
 
-def _safe_identifier(value):
-    if type(value) is not str or not re.fullmatch(r"[A-Za-z0-9_.:-]{1,200}", value):
+def _safe_identifier(value, qualified=False):
+    # OpenRouter model IDs are vendor-qualified, e.g. "vendor/model".
+    if type(value) is not str or not re.fullmatch(r"[A-Za-z0-9_.:/-]{1,200}" if qualified else r"[A-Za-z0-9_.:-]{1,200}", value):
         raise InfrastructureError("provider_metadata_invalid")
     return value
 
 
-def parse_response(response, configured_model):
+def parse_response(response, configured_model, *, qualified=False):
     # Categories are fixed by this parser, never copied from provider text.
     category = "envelope_json"
     try:
@@ -203,7 +230,7 @@ def parse_response(response, configured_model):
         category = "decision_json"
         decision = loads(message["content"])
         category = "metadata"
-        returned_model = _safe_identifier(payload["model"])
+        returned_model = _safe_identifier(payload["model"], qualified)
         response_id = _safe_identifier(payload["id"]) if payload.get("id") is not None else None
         # Preserve useful numeric usage only, never arbitrary provider metadata.
         usage = {}
@@ -223,19 +250,22 @@ def parse_response(response, configured_model):
         raise InfrastructureError("provider_response_invalid_" + category) from None
 
 
-class OpenAI:
+class Provider:
     simulation = False
 
     def __init__(self, config, *, transport=None, api_key=None, sleeper=time.sleep):
         self.config = config
+        self.name = provider_name(config)
+        if self.name not in PROVIDERS:
+            raise InfrastructureError("provider_unsupported")
         # Dependency injection is for trusted library tests only. The CLI reads
-        # exactly this environment variable and never takes a key in argv/config.
+        # exactly the registered environment variable and never takes a key in argv/config.
         if config["model"] == "SELECT_OPENAI_MODEL":
             raise InfrastructureError("explicit_provider_model_required")
-        self._key = api_key if api_key is not None else os.environ.get("OPENAI_API_KEY", "")
+        self._key = api_key if api_key is not None else os.environ.get(PROVIDERS[self.name]["key"], "")
         if type(self._key) is not str or not self._key or any(not 33 <= ord(char) <= 126 for char in self._key):
             raise InfrastructureError("provider_credential_missing")
-        self.transport = transport or HttpTransport()
+        self.transport = transport or HttpTransport(self.name)
         self.simulation = transport is not None
         self.sleeper = sleeper
 
@@ -260,6 +290,18 @@ class OpenAI:
         # Omission preserves historical request bytes and provider defaults.
         if "reasoning_effort" in config:
             request["reasoning_effort"] = config["reasoning_effort"]
+        if self.name == "openrouter":
+            # Pin one upstream attempt per request; unsupported parameters such
+            # as strict schemas must fail routing rather than be dropped.
+            route = {"allow_fallbacks": False, "require_parameters": True,
+                     "data_collection": config["data_collection"], "zdr": config["zdr"]}
+            if "upstream" in config:
+                route["only"] = [config["upstream"]]
+            request = {"model": config["model"], "messages": messages,
+                       "max_completion_tokens": config["max_completion_tokens"],
+                       "stream": False, "response_format": response_format, "provider": route}
+            if "reasoning_effort" in config:
+                request["reasoning"] = {"effort": config["reasoning_effort"]}
         endpoint = provider_endpoint(config)
         if config.get("background", False):
             native_format = {"type": config["response_format"]}
@@ -321,11 +363,11 @@ class OpenAI:
                 if len(response.body) > config["max_response_bytes"]:
                     raise InfrastructureError("provider_response_limit")
                 if response.status == 200:
-                    decision, metadata = parse_response(response, config["model"])
+                    decision, metadata = parse_response(response, config["model"], qualified=self.name == "openrouter")
                     elapsed = time.monotonic() - started
                     if elapsed > seconds:
                         raise InfrastructureError("provider_time_budget")
-                    metadata.update(provider="openai", endpoint=endpoint,
+                    metadata.update(provider=self.name, endpoint=endpoint,
                                     prompt_sha256=digest(messages), schema_sha256=digest(schema),
                                     provider_config_sha256=digest(config), attempts=attempt,
                                     elapsed_seconds=elapsed)
@@ -336,3 +378,7 @@ class OpenAI:
             if attempt < attempts:
                 self.sleeper(min(0.5 * attempt, max(0, seconds - (time.monotonic() - started))))
         raise InfrastructureError(last_failure)
+
+
+# Historical name; type checks against either name accept every built-in provider.
+OpenAI = Provider

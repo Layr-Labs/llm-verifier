@@ -56,9 +56,10 @@ def response_capture(body, secret=""):
         return bounded_capture(result)
     if type(value) is not dict:
         return result
-    for key in ("id", "model"):
+    # OpenRouter returns vendor-qualified model IDs; response IDs stay unqualified.
+    for key, pattern in (("id", r"[A-Za-z0-9_.:-]{1,200}"), ("model", r"[A-Za-z0-9_.:/-]{1,200}")):
         item = value.get(key)
-        if type(item) is str and re.fullmatch(r"[A-Za-z0-9_.:-]{1,200}", item):
+        if type(item) is str and re.fullmatch(pattern, item):
             result[key] = redact(item, secret)
     usage = value.get("usage")
     if type(usage) is dict:
@@ -246,19 +247,21 @@ def capture_failure(path, intake, parents, phase, simulation):
 def review_call(provider, config, messages, schema, seconds, requests, capture=None, *,
                 member="single", stage="review", region=None, observer=None, reserve=None):
     """Instrument built-in providers without changing injected provider APIs."""
-    from .provider import OpenAI
+    from .provider import Provider, credential_variables
     observe = observer
     if capture is not None:
-        capture.simulation |= type(provider) is not OpenAI or provider.simulation
+        capture.simulation |= type(provider) is not Provider or provider.simulation
         observe = capture.start(member, stage, config, messages, schema, region)
-    if type(provider) is OpenAI and (observe is not None or reserve is not None):
+    if type(provider) is Provider and (observe is not None or reserve is not None):
         return provider.review(messages, schema, seconds, requests, observer=observe, reserve=reserve)
     result = provider.review(messages, schema, seconds, requests)
     if observe is not None:
         # Trusted test injection is always simulation, even on failed calls.
         decision, provenance = result
-        secret = os.environ.get("OPENAI_API_KEY", "")
-        observe({"response": bounded_capture({"outputs": [redact(canonical(decision).decode(), secret)],
+        output = canonical(decision).decode()
+        for variable in credential_variables():
+            output = redact(output, os.environ.get(variable, ""))
+        observe({"response": bounded_capture({"outputs": [output],
                                              "usage": {k: v for k, v in provenance.get("usage", {}).items()
                                                        if k in {"prompt_tokens", "completion_tokens", "total_tokens"}
                                                        and type(v) is int and 0 <= v <= 10**9}})})

@@ -7,7 +7,10 @@ llm-verifier init my-challenge --name my-challenge --model OPENAI_MODEL
 ```
 
 Replace `OPENAI_MODEL` with an explicitly selected native OpenAI model ID; there
-is no default. Review processes alone need `OPENAI_API_KEY`.
+is no default. Review processes alone need `OPENAI_API_KEY`. To judge through
+OpenRouter instead, add `--provider openrouter` with a `vendor/model` ID; review
+processes then need `OPENROUTER_API_KEY`, and the config uses OpenRouter's
+zero-retention routing defaults ([provider configuration](configuration.md#openrouter)).
 
 `init` writes the files with `TODO` markers wherever the value depends on the
 problem, and prints where they are. Replace every marker, then run:

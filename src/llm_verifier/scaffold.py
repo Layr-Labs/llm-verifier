@@ -9,12 +9,13 @@ import stat
 import tempfile
 
 from .checks import check_validation
-from .config import identifier, load_config, submission_references_enabled
+from .config import identifier, load_config, normalize_provider, submission_references_enabled
 from .errors import VerifierError
 from .files import directory_fd, read_bytes, read_json, write_bytes, snapshot
 from .submission import preflight_manifest
 from .input_schema import validate_value
 from .jsonutil import canonical, keys
+from .provider import credential_variables
 from .runner import DockerRunner
 from .scoring import validate_objective_claims
 from .terms import (LICENSE, LICENSE_TEXT, is_license_notice, legal_block, load_terms,
@@ -177,14 +178,13 @@ def standard_references(root):
     return found
 
 
-def initialize(output, name, model):
+def initialize(output, name, model, provider="openai"):
     identifier(name)
     if model == "SELECT_OPENAI_MODEL":
         raise VerifierError("explicit_model_required")
     # The form cannot pass full validation until it is filled, so check the model here as config does.
-    if (type(model) is not str or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}", model)
-            or model.lower() in {"auto", "default"}):
-        raise VerifierError("explicit_provider_model_required")
+    selected = {"model": model} if provider == "openai" else {"name": provider, "model": model}
+    normalize_provider(selected)
     output = Path(os.path.abspath(output))
     with directory_fd(output.parent):
         if os.path.lexists(output):
@@ -195,8 +195,8 @@ def initialize(output, name, model):
             config = read_json(staging / "verifier.json")
             config["id"] = name
             config["review_standard"] = f"{name}-review-v1"
-            config["provider"]["model"] = model
-            if model in KNOWN_REVIEWERS:
+            config["provider"].update(selected)
+            if provider == "openai" and model in KNOWN_REVIEWERS:
                 provider, limits = KNOWN_REVIEWERS[model]
                 config["provider"].update(provider)
                 config["limits"].update(limits)
@@ -345,7 +345,7 @@ def github(root, repository, revision):
 
 
 def test_checkers(root, *, runner=None):
-    if os.environ.get("OPENAI_API_KEY"):
+    if any(os.environ.get(variable) for variable in credential_variables()):
         raise VerifierError("checker_execution_requires_credential_free_process")
     effective = load_config(root, "verifier.json", "submission")
     cases = checker_cases(root, effective)

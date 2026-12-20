@@ -12,6 +12,7 @@ from .errors import InfrastructureError, VerifierError
 from .files import outside, read_bytes, relative, snapshot, validate_files
 from .jsonutil import canonical, digest, integer, keys, loads, sha, text
 from .prior import original_manifest, validate_bundle
+from .provider import provider_name
 from . import retained_result
 from .terms import standard_terms
 
@@ -403,7 +404,7 @@ def review_material(intake):
 
 def review(intake, *, provider=None, failure_out=None):
     from .diagnostics import capture_failure, review_call
-    from .provider import OpenAI
+    from .provider import Provider
     data = verify_intake(intake)
     config = data["config"]
     simulation = intake["simulation"] or provider is not None
@@ -413,7 +414,7 @@ def review(intake, *, provider=None, failure_out=None):
     else:
         messages, schema = review_material(intake)
         # Complete every input check before even reading a provider credential.
-        provider = provider or OpenAI(config["provider"])
+        provider = provider or Provider(config["provider"])
         simulation |= provider.simulation
         limits = config["limits"]
         reserved = 0
@@ -464,6 +465,6 @@ def verify_derivation(result, expected_intake=None):
                              ("configured_model", source["config"]["provider"]["model"])):
             if provenance.get(field) != value:
                 raise VerifierError("derivation_provider_binding")
-        if provenance.get("provider") != "openai" and not result["simulation"]:
+        if provenance.get("provider") != provider_name(source["config"]["provider"]) and not result["simulation"]:
             raise VerifierError("derivation_simulation_provider")
     return data

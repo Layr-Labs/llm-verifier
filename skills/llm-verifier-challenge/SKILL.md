@@ -12,7 +12,8 @@ as the CLI. If this skill is installed separately, obtain `docs/authoring.md` fr
 Use the task's specification, challenge name, reviewer model and verifier revision.
 Resolve ambiguities affecting scope, eligibility or score meaning before encoding them.
 
-- For a new directory, run `llm-verifier init DIRECTORY --name NAME --model OPENAI_MODEL`.
+- For a new directory, run `llm-verifier init DIRECTORY --name NAME --model OPENAI_MODEL`
+  (or `--provider openrouter --model vendor/model` to judge through OpenRouter).
   It writes a form: replace every `TODO` marker it reports.
 - Edit ordinary files. Keep scientific rules in `rules.md`, store each proof once,
   and reference its files from the claim. Use `score_source` for each scoring objective.

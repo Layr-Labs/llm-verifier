@@ -7,7 +7,7 @@ from .errors import InfrastructureError, VerifierError
 from .identity import evidence_key
 from .judgment import response_schema, validate_decision
 from .jsonutil import canonical, digest, integer, keys, number, text
-from .provider import MAX_REVIEW_SECONDS, OpenAI, provider_endpoint
+from .provider import MAX_REVIEW_SECONDS, Provider, provider_endpoint, provider_name
 from .submission import followup_plan
 from . import regions
 
@@ -242,7 +242,7 @@ def _provenance(value, member, messages, schema, simulation, seconds, requests):
     if (value["prompt_sha256"] != digest(messages) or value["schema_sha256"] != digest(schema)
             or value["provider_config_sha256"] != digest(provider) or value["configured_model"] != provider["model"]):
         raise VerifierError("committee_provenance_binding")
-    if not simulation and (value["provider"] != "openai" or value["endpoint"] != provider_endpoint(provider)):
+    if not simulation and (value["provider"] != provider_name(provider) or value["endpoint"] != provider_endpoint(provider)):
         raise VerifierError("untrusted_provider_provenance")
     integer(value["attempts"], 1, min(provider["max_attempts"], requests))
     number(value["elapsed_seconds"], 0, seconds)
@@ -301,8 +301,8 @@ def run(committee, config, manifest, refs, previous_runs, final, material, prior
             interrupted = _interruption(member, messages, schema, requests, dispatched=False)
             raise InfrastructureError("committee_review_budget_exhausted")
         interrupted = _interruption(member, messages, schema, requests)
-        provider = OpenAI(member["provider"]) if providers is None else providers[member["id"]]
-        simulated |= type(provider) is not OpenAI or provider.simulation
+        provider = Provider(member["provider"]) if providers is None else providers[member["id"]]
+        simulated |= type(provider) is not Provider or provider.simulation
         from .diagnostics import review_call
         report, provenance = review_call(provider, member["provider"], messages, schema, seconds, requests, capture,
                                         member=member["id"], stage=member["stage"],

@@ -11,6 +11,7 @@ from .errors import VerifierError
 from .files import distinct_paths, clear_output, ensure_directory, outside, read_bytes, read_json, relative, write_json
 from .jsonutil import loads
 from .pipeline import execute, finalize, review, export_results
+from .provider import PROVIDERS
 from .terms import require_submission_license
 from .workflow import github_output, prepare, prepare_runtime
 
@@ -24,7 +25,9 @@ def parser():
     cmd = sub.add_parser("init", help="Create editable challenge source files")
     cmd.add_argument("output")
     cmd.add_argument("--name", required=True)
-    cmd.add_argument("--model", required=True, help="Explicit native OpenAI model ID; no default")
+    cmd.add_argument("--model", required=True, help="Explicit model ID for the provider; no default")
+    cmd.add_argument("--provider", default="openai", choices=sorted(PROVIDERS),
+                     help="Judge provider written to verifier.json (default openai)")
     for command, help_text in (("check", "Validate challenge source without execution"),
                                ("test-checkers", "Run known-answer cases with the production Docker runner"),
                                ("github", "Generate or refresh the Yukon manifest and pinned Actions caller")):
@@ -64,12 +67,12 @@ def parser():
     cmd = sub.add_parser("followup", help="Credential-free single requested experiment batch")
     artifacts(cmd, True, True)
     cmd.add_argument("--out", required=True)
-    cmd = sub.add_parser("review-initial", help="OpenAI review using OPENAI_API_KEY; never executes candidates")
+    cmd = sub.add_parser("review-initial", help="Provider review using its registered key, e.g. OPENAI_API_KEY; never executes candidates")
     artifacts(cmd, True)
     cmd.add_argument("--out", required=True)
     cmd.add_argument("--failure-out", help="Separate diagnostic artifact; defaults to OUT.failure.json")
     cmd.add_argument("--resume", help="Trusted same-phase escalation failure checkpoint; retains completed primary work")
-    cmd = sub.add_parser("review-final", help="OpenAI final review using OPENAI_API_KEY, judgment only")
+    cmd = sub.add_parser("review-final", help="Provider final review using its registered key, judgment only")
     artifacts(cmd, True, True, True)
     cmd.add_argument("--out", required=True)
     cmd.add_argument("--failure-out", help="Separate diagnostic artifact; defaults to OUT.failure.json")
@@ -120,7 +123,7 @@ def run(args):
         from . import scaffold
         from .jsonutil import canonical
         if args.command == "init":
-            result = scaffold.initialize(args.output, args.name, args.model)
+            result = scaffold.initialize(args.output, args.name, args.model, args.provider)
         elif args.command == "github":
             result = scaffold.github(args.root, args.verifier_repository, args.verifier_revision)
         else:

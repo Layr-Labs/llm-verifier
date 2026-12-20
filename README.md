@@ -2,7 +2,7 @@
 
 `llm_verifier` is an installable Python 3.11+ package and `llm-verifier` CLI for
 organizer-defined mathematical challenges. It snapshots a submission, captures
-bounded computational evidence in Docker, asks an OpenAI reviewer or configured committee for a
+bounded computational evidence in Docker, asks a reviewer on a registered provider (OpenAI or OpenRouter) or a configured committee for a
 judgment or one optional follow-up batch, and writes one Yukon result plus an
 inspectable dossier. The core has no GitHub or database dependency.
 
@@ -53,7 +53,7 @@ Simulation never calls a model or executes submitted Python. Its scripted
 provider and execution results are visibly marked, and it writes a
 `simulation_only: true, publishable: false` envelope. It cannot write a
 Yukon-compatible top-level score; ordinary finalization rejects any simulated
-phase. Injecting a custom provider, runner or OpenAI transport also marks
+phase. Injecting a custom provider, runner or provider transport also marks
 its artifacts as simulation. Production workflow inputs cannot select simulation.
 
 ## Create a challenge
@@ -138,10 +138,12 @@ checkers are registered for potential follow-up. Docker execution is
 Linux/amd64 through `/var/run/docker.sock`; there is no host execution fallback.
 
 The organizer must replace the examples' `SELECT_OPENAI_MODEL` placeholder with
-an explicit accessible native OpenAI model ID in `provider.model` (no `openai/`
-prefix) and authorize any paid use. The placeholder works only for offline
-validation/simulation. A separate review process/job receives `OPENAI_API_KEY`
-in its environment:
+an explicit accessible model ID in `provider.model` and authorize any paid use:
+a native OpenAI ID (no `openai/` prefix) by default, or a `vendor/model` ID with
+`"name": "openrouter"` (see [provider configuration](docs/configuration.md#provider-configuration)).
+The placeholder works only for offline validation/simulation. A separate review
+process/job receives the selected provider's key (`OPENAI_API_KEY` or
+`OPENROUTER_API_KEY`) in its environment:
 
 ```sh
 # Credentialed REVIEW job; never execute candidates in this job.

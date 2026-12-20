@@ -48,6 +48,21 @@ class Authoring(unittest.TestCase):
             fill_toy(root)
             self.assertTrue(scaffold.check(root)['valid'])
 
+    def test_openrouter_init_writes_the_provider_and_rejects_unqualified_models(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / 'challenge'
+            scaffold.initialize(root, 'routed', 'vendor/test-model', 'openrouter')
+            provider = read_json(root/'verifier.json')['provider']
+            self.assertEqual((provider['name'], provider['model']), ('openrouter', 'vendor/test-model'))
+            self.assertNotIn('background', provider)
+            fill_toy(root)
+            self.assertTrue(scaffold.check(root)['valid'])
+            for model in ('test-model', 'openrouter/auto'):
+                with self.subTest(model=model), self.assertRaisesRegex(VerifierError, 'explicit_provider_model_required'):
+                    scaffold.initialize(Path(tmp) / model.replace('/', '-'), 'routed', model, 'openrouter')
+            with self.assertRaisesRegex(VerifierError, 'explicit_provider_model_required'):
+                scaffold.initialize(Path(tmp) / 'openai', 'plain', 'vendor/test-model')
+
     def test_placeholders_count_only_where_the_starter_put_them(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / 'challenge'

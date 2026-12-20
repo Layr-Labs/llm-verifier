@@ -33,6 +33,8 @@ on:
     secrets:
       OPENAI_API_KEY:
         required: false
+      OPENROUTER_API_KEY:
+        required: false
       VERIFIER_CHECKOUT_TOKEN:
         required: false
     outputs:
@@ -222,6 +224,7 @@ jobs:
       - name: Derive the score representation within the protected budget
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
         shell: bash
         run: |
           "$RUNNER_TEMP/llmv-env/bin/llm-verifier" derive-score \

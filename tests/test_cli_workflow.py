@@ -137,23 +137,24 @@ class Workflow(unittest.TestCase):
             if in_run:self.assertNotIn('${{',line)
 
 
-    def test_openai_secret_is_confined_to_review_steps_and_forwarded_by_caller(self):
+    def test_judge_secrets_are_confined_to_review_steps_and_forwarded_by_caller(self):
         text = (REPO/'.github/workflows/verify.yml').read_text()
         jobs = re.split(r'^  ([a-z_]+):$', text.split('jobs:',1)[1], flags=re.MULTILINE)
         seen = set()
         for name, body in zip(jobs[1::2], jobs[2::2]):
-            if 'OPENAI_API_KEY' in body:
+            if 'OPENAI_API_KEY' in body or 'OPENROUTER_API_KEY' in body:
                 seen.add(name)
                 self.assertEqual(body.count('OPENAI_API_KEY:'), 1)
+                self.assertEqual(body.count('OPENROUTER_API_KEY:'), 1)
                 self.assertNotIn('llm-verifier experiments', body)
                 self.assertNotIn('llm-verifier followup', body)
                 self.assertNotIn('actions/checkout', body)
                 self.assertIn('    environment: ${{ inputs.environment }}\n', body)
-                self.assertIn('[[ -n "$OPENAI_API_KEY" ]] || {', body)
+                self.assertIn('[[ -n "$OPENAI_API_KEY$OPENROUTER_API_KEY" ]] || {', body)
             else:
                 self.assertNotIn('environment:', body)
         self.assertEqual(seen, {'initial_review','final_review'})
         self.assertIn("      environment:\n        description:", text)
         caller = (REPO/'src/llm_verifier/templates/benchmark.yml').read_text()
-        self.assertIn('OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}', caller)
-        self.assertNotIn('OPENROUTER', text + caller)
+        for variable in ('OPENAI_API_KEY', 'OPENROUTER_API_KEY'):
+            self.assertIn(variable + ': ${{ secrets.' + variable + ' }}', caller)

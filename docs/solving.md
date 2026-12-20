@@ -120,7 +120,7 @@ evidence. Report unresolved findings instead of claiming the submission is ready
 ## Configured-provider evaluation is separate
 
 Only when authorized, run the configured verifier review in a separate process/job
-with its selected model and `OPENAI_API_KEY`. It consumes the trusted intake and
+with its selected model and that provider's key (`OPENAI_API_KEY` or `OPENROUTER_API_KEY`). It consumes the trusted intake and
 execution artifacts; it never executes candidates:
 
 ```sh

@@ -28,7 +28,7 @@ on:
         type: string
         default: ''
       environment:
-        description: "Environment whose OPENAI_API_KEY the review jobs read; empty uses the caller-passed secret"
+        description: "Environment whose judge keys (OPENAI_API_KEY, OPENROUTER_API_KEY) the review jobs read; empty uses the caller-passed secrets"
         type: string
         default: ''
     outputs:
@@ -67,6 +67,8 @@ on:
         value: ${{ jobs.initial_review.outputs.kind }}
     secrets:
       OPENAI_API_KEY:
+        required: false
+      OPENROUTER_API_KEY:
         required: false
       VERIFIER_CHECKOUT_TOKEN:
         required: false
@@ -282,8 +284,9 @@ jobs:
         id: review
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
         run: |
-          [[ -n "$OPENAI_API_KEY" ]] || { echo "::error::The judge key is empty. Define OPENAI_API_KEY in the environment named by the environment input (or as a caller secret) and pass it by name under the caller's secrets."; exit 1; }
+          [[ -n "$OPENAI_API_KEY$OPENROUTER_API_KEY" ]] || { echo "::error::Every judge key is empty. Define the key for the configured provider (OPENAI_API_KEY or OPENROUTER_API_KEY) in the environment named by the environment input (or as a caller secret) and pass it by name under the caller's secrets."; exit 1; }
           "$RUNNER_TEMP/llmv-env/bin/llm-verifier" review-initial --intake "$RUNNER_TEMP/intake/intake.json" --initial "$RUNNER_TEMP/initial/initial.json" --out "$RUNNER_TEMP/review/review.json" --failure-out "$RUNNER_TEMP/review-failure/failure.json"
       - id: phase_archive
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
@@ -422,8 +425,9 @@ jobs:
         id: review
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
         run: |
-          [[ -n "$OPENAI_API_KEY" ]] || { echo "::error::The judge key is empty. Define OPENAI_API_KEY in the environment named by the environment input (or as a caller secret) and pass it by name under the caller's secrets."; exit 1; }
+          [[ -n "$OPENAI_API_KEY$OPENROUTER_API_KEY" ]] || { echo "::error::Every judge key is empty. Define the key for the configured provider (OPENAI_API_KEY or OPENROUTER_API_KEY) in the environment named by the environment input (or as a caller secret) and pass it by name under the caller's secrets."; exit 1; }
           "$RUNNER_TEMP/llmv-env/bin/llm-verifier" review-final --intake "$RUNNER_TEMP/intake/intake.json" --initial "$RUNNER_TEMP/initial/initial.json" --initial-review "$RUNNER_TEMP/review/review.json" --followup "$RUNNER_TEMP/followup/followup.json" --out "$RUNNER_TEMP/final-review/final-review.json" --failure-out "$RUNNER_TEMP/final-review-failure/failure.json"
       - id: phase_archive
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f

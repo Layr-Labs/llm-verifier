@@ -34,6 +34,9 @@ LIMITS = {
 }
 PROVIDER_DEFAULTS = {"max_completion_tokens": 8192, "timeout_seconds": 60, "max_attempts": 2,
                      "max_response_bytes": 262144, "response_format": "json_schema"}
+# Provider-specific settings; each is rejected for every other provider.
+PROVIDER_SPECIFIC = {"openai": {"background"}, "openrouter": {"zdr", "data_collection", "upstream"}}
+OPENROUTER_DEFAULTS = {"zdr": True, "data_collection": "deny"}
 
 
 def identifier(value):
@@ -162,12 +165,23 @@ def normalize(raw):
 
 
 def normalize_provider(raw):
-    keys(raw, {"model"}, set(PROVIDER_DEFAULTS) | {"reasoning_effort", "background"})
-    provider = {**PROVIDER_DEFAULTS, **raw}
+    keys(raw, {"model"}, set(PROVIDER_DEFAULTS) | {"name", "reasoning_effort"} | set().union(*PROVIDER_SPECIFIC.values()))
+    name = raw.get("name", "openai")
+    if type(name) is not str or name not in PROVIDER_SPECIFIC:
+        raise VerifierError("provider_unsupported")
+    if any(key in raw for other, fields in PROVIDER_SPECIFIC.items() if other != name for key in fields):
+        raise VerifierError("provider_settings")
+    # OpenAI is the omitted default so historical configs keep their exact hashes.
+    provider = {k: v for k, v in {**PROVIDER_DEFAULTS, **raw}.items() if k != "name"}
+    if name == "openrouter":
+        provider = {"name": name, **OPENROUTER_DEFAULTS, **provider}
     # No fallback aliases, list of models or implicitly selected user defaults.
+    # OpenRouter IDs are vendor-qualified; its own routers are never selected.
+    pattern = r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}" if name == "openai" else r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}/[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}"
     if (type(provider["model"]) is not str
-            or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}", provider["model"])
-            or provider["model"].lower() in {"auto", "default"}):
+            or not re.fullmatch(pattern, provider["model"])
+            or provider["model"].lower() in {"auto", "default"}
+            or provider["model"].lower().startswith("openrouter/")):
         raise VerifierError("explicit_provider_model_required")
     integer(provider["max_completion_tokens"], 128, 32768)
     integer(provider["timeout_seconds"], 1, 1200)
@@ -180,6 +194,13 @@ def normalize_provider(raw):
     if "reasoning_effort" in provider and (
         type(provider["reasoning_effort"]) is not str
         or provider["reasoning_effort"] not in ("none", "minimal", "low", "medium", "high", "xhigh", "max")
+        or name == "openrouter" and provider["reasoning_effort"] == "max"
+    ):
+        raise VerifierError("provider_settings")
+    if name == "openrouter" and (
+        type(provider["zdr"]) is not bool or provider["data_collection"] not in ("allow", "deny")
+        or "upstream" in provider and (type(provider["upstream"]) is not str
+                                       or not re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,63}(/[a-z0-9][a-z0-9._-]{0,63})?", provider["upstream"]))
     ):
         raise VerifierError("provider_settings")
     return loads(canonical(provider))

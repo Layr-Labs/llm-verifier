@@ -58,7 +58,7 @@ source. Every phase verifies the embedded inputs, its exact predecessor digests,
 and the current verifier's content hash. Duplicate JSON structures compare canonical
 bytes, so integers, floats and booleans cannot substitute for one another. Model provenance binds exact prompt and
 schema hashes, configured/returned model, request ID if present, numeric usage,
-generation-attempt count, elapsed time and the selected fixed OpenAI endpoint. No routing metadata is
+generation-attempt count, elapsed time and the selected registered provider's name and fixed endpoint. No routing metadata is
 retained. `request_id` records the completion envelope ID when present, not an HTTP
 header.
 
@@ -110,7 +110,7 @@ absence or fails infrastructure. There is no unsandboxed fallback.
 
 ## Provider boundaries
 
-Only the review job has `OPENAI_API_KEY`. Rules, checker descriptors/schemas
+Only the review job has the judge keys (`OPENAI_API_KEY`, `OPENROUTER_API_KEY`). Rules, checker descriptors/schemas
 and the derived score gate are in the system message;
 full submission files and captured evidence are user-message data. Protected checker source bytes are retained in intake/dossier, not sent to the
 model. No candidate source or captured evidence is hidden to fit context: the exact serialized full prompt must fit the
@@ -126,7 +126,7 @@ Only transport failures, HTTP 429 and 5xx get bounded retries. Malformed, refuse
 truncated, tool-call, multi-choice, error-bearing or semantically invalid responses
 fail without repair; valid rejections are never retried. HTTP error bodies,
 exception text, arbitrary usage metadata, headers and raw provider errors are not
-published. OpenAI configuration and native schema compatibility are explicit,
+published. Provider configuration and native schema compatibility are explicit,
 with no model/provider fallback. Explicit background mode accepts only a completed
 Responses object with one assistant text message and normalizes it into the same
 envelope. It uses bounded polling of one response ID, best-effort cleanup and

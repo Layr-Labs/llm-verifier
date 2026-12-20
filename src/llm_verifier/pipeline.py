@@ -10,7 +10,7 @@ from .identity import submission_key
 from .files import clear_output, write_json
 from .jsonutil import canonical, digest, integer, keys, number
 from .judgment import response_schema, validate_decision, yukon
-from .provider import OpenAI, provider_endpoint
+from .provider import Provider, provider_endpoint, provider_name
 from .runner import DockerRunner, output_record
 from .submission import check_budget, followup_plan, initial_plan
 from .scoring import review_instructions, project
@@ -291,7 +291,7 @@ def _verify_review(intake, initial, review, initial_review=None, followup=None):
     keys(provenance, required)
     if provenance["prompt_sha256"] != digest(messages) or provenance["schema_sha256"] != digest(schema) or provenance["provider_config_sha256"] != digest(config["provider"]) or provenance["configured_model"] != config["provider"]["model"]:
         raise VerifierError("review_provenance_binding")
-    if not review["simulation"] and (provenance["provider"] != "openai" or provenance["endpoint"] != provider_endpoint(config["provider"])):
+    if not review["simulation"] and (provenance["provider"] != provider_name(config["provider"]) or provenance["endpoint"] != provider_endpoint(config["provider"])):
         raise VerifierError("untrusted_provider_provenance")
     integer(provenance["attempts"], 1, config["provider"]["max_attempts"])
     number(provenance["elapsed_seconds"], 0, config["limits"]["total_review_seconds"])
@@ -324,7 +324,7 @@ def review(intake, initial, initial_review=None, followup=None, *, provider=None
         raise VerifierError("unexpected_followup_evidence")
     from .diagnostics import capture_failure, review_call
     simulation = any(p["simulation"] for p in parents) or bool(resume and resume["simulation"]) or providers is not None or (
-        provider is not None and (type(provider) is not OpenAI or provider.simulation))
+        provider is not None and (type(provider) is not Provider or provider.simulation))
     with capture_failure(failure_out, intake, parents, "final" if final else "initial", simulation) as diagnostics:
         from .judges import ESCALATION
         escalating = data["effective"].get("judging", {}).get("committee", {}).get("protocol") == ESCALATION
@@ -378,10 +378,10 @@ def review(intake, initial, initial_review=None, followup=None, *, provider=None
         requests = config["limits"]["total_provider_requests"] - prior["attempts"]
         if seconds <= 0 or requests <= 0:
             raise InfrastructureError("review_budget_exhausted")
-        provider = provider or OpenAI(config["provider"])
+        provider = provider or Provider(config["provider"])
         decision, provenance = review_call(provider, config["provider"], messages, schema, seconds, requests, diagnostics)
         validate_decision(decision, config, data["manifest"], refs, len(initial["data"]["runs"]), final=final)
-        simulation = any(p["simulation"] for p in parents) or type(provider) is not OpenAI or provider.simulation
+        simulation = any(p["simulation"] for p in parents) or type(provider) is not Provider or provider.simulation
         result = seal("final_review" if final else "initial_review", intake["bindings"], {"decision": decision, "provenance": provenance},
                       [p["sha256"] for p in parents], simulation)
         _verify_review(intake, initial, result, initial_review, followup)

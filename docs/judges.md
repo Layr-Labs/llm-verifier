@@ -168,7 +168,8 @@ Role-specific choices use the normal override interface:
 ```
 
 Set `provider.model` inside a member override to select a different supported
-model. Add challenge-owned personas with `catalogs` and `add_members`, as below.
+model, or `provider.name` with its own `model` to place that member on another
+registered provider. Add challenge-owned personas with `catalogs` and `add_members`, as below.
 
 This preset uses the verifier's bounded review/defense/adjudication protocol and
 one atomic final judgment. It does not import HashSmash's paired exploratory and
@@ -231,10 +232,31 @@ Compose a preset explicitly:
 
 `overrides` is keyed by member ID, including added members. It can change a persona
 or merge supported provider settings into that member's settings. Supported
-settings are `model`, `reasoning_effort`, `max_completion_tokens`,
-`timeout_seconds`, `max_attempts`, `max_response_bytes`, `response_format` and
-`background`, using the existing [provider contract](configuration.md#provider-configuration).
-Credentials, endpoints and provider adapters cannot be overridden.
+settings are `name`, `model`, `reasoning_effort`, `max_completion_tokens`,
+`timeout_seconds`, `max_attempts`, `max_response_bytes`, `response_format`,
+`background`, `zdr`, `data_collection` and `upstream`, using the existing
+[provider contract](configuration.md#provider-configuration).
+
+A member whose `name` differs from the inherited provider must also set `model`
+(`judge_member_provider_model_required` otherwise), because model IDs are not
+portable between providers. It inherits only the shared settings; the other
+provider's specific settings (OpenAI `background`, OpenRouter `zdr`,
+`data_collection`, `upstream`) are dropped, and its own defaults apply. For example,
+a committee on OpenAI can place its adjudicator on a different model family:
+
+```json
+{
+  "judging": {
+    "profile": "builtin:math-committee-v1",
+    "overrides": {
+      "adjudicator": {"provider": {"name": "openrouter", "model": "vendor/model"}}
+    }
+  }
+}
+```
+
+Each member's review job then needs the credential for every provider the committee
+uses. Credentials, endpoints and provider adapters cannot be overridden.
 
 Duplicate catalog paths, duplicate persona/profile IDs across catalogs, duplicate
 member IDs, unknown references, unknown fields and overrides of absent members

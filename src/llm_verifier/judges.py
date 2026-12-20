@@ -12,8 +12,9 @@ DIRECTORY = Path(__file__).parent / "judges"
 PROTOCOLS = ("single-v1", "review-defense-adjudication-v1", DECOMPOSED)
 STAGES = ("review", "defense", "adjudication", "planning", "region")
 SOURCE_LIMITS = {"max_files": 32, "max_file_bytes": 65536, "max_submission_bytes": 262144}
-MEMBER_SETTINGS = {"model", "reasoning_effort", "max_completion_tokens", "timeout_seconds",
-                   "max_attempts", "max_response_bytes", "response_format", "background"}
+MEMBER_SETTINGS = {"name", "model", "reasoning_effort", "max_completion_tokens", "timeout_seconds",
+                   "max_attempts", "max_response_bytes", "response_format", "background",
+                   "zdr", "data_collection", "upstream"}
 NAME = re.compile(r"(builtin|local):[A-Za-z0-9][A-Za-z0-9_-]{0,63}\Z")
 
 ESCALATION = "probabilistic-escalation-v1"
@@ -132,6 +133,19 @@ def _catalog(value, namespace, read):
     return personas, profiles
 
 
+def member_provider(provider, override):
+    """A member that switches provider names its own model and drops the other's settings."""
+    from .config import PROVIDER_SPECIFIC
+    base = provider.get("name", "openai")
+    name = override.get("name", base)
+    if name == base:
+        return {**provider, **override}
+    if "model" not in override:
+        raise VerifierError("judge_member_provider_model_required")
+    inherited = {k: v for k, v in provider.items() if k not in PROVIDER_SPECIFIC.get(base, set()) | {"name", "model"}}
+    return {**inherited, **override}
+
+
 def _resolve(raw, read, provider, limits, *, check_budget=True):
     from .config import normalize_provider
     selection(raw)
@@ -180,7 +194,7 @@ def _resolve(raw, read, provider, limits, *, check_budget=True):
         if member["persona"] not in personas:
             raise VerifierError("unknown_judge_persona")
         instructions = personas[member["persona"]]
-        settings = normalize_provider({**provider, **member.get("provider", {})})
+        settings = normalize_provider(member_provider(provider, member.get("provider", {})))
         members.append({**member, "instructions": instructions,
                         "persona_sha256": digest({"id": member["persona"], "instructions": instructions}),
                         "provider": settings})

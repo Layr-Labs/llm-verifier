@@ -97,11 +97,26 @@ bounded at 16 MiB; JSON nesting is at most 32 and traversal is bounded.
 
 ## Provider configuration
 
-Direct OpenAI Chat Completions is the only production adapter, at the fixed
-`https://api.openai.com/v1/chat/completions` endpoint. The review process reads
-`OPENAI_API_KEY` from its environment; no key or endpoint override is accepted in
-configuration or CLI arguments. Required `model` is an explicit native OpenAI
-model ID, without an `openai/` prefix. No model is chosen by default. Select and
+Optional `provider.name` selects one entry of a reviewed registry. Each entry fixes
+its endpoint and the single environment variable its review process reads; no key,
+host, path or variable override is accepted in configuration or CLI arguments.
+
+| `name` | Endpoint | Credential |
+| --- | --- | --- |
+| `openai` (default when omitted) | `https://api.openai.com/v1/chat/completions` | `OPENAI_API_KEY` |
+| `openrouter` | `https://openrouter.ai/api/v1/chat/completions` | `OPENROUTER_API_KEY` |
+
+Omitting `name` is OpenAI, and an explicit `"openai"` normalizes to omission, so
+existing configs keep their exact bytes and hashes. Settings that belong to another
+provider are rejected rather than ignored. Provenance records the selected name and
+endpoint, and review revalidation rejects a judgment whose recorded provider or
+endpoint differs from the configuration. Adding a provider is a reviewed code change
+to the registry, never organizer configuration.
+
+### OpenAI
+
+Direct OpenAI Chat Completions uses its fixed endpoint above. Required `model` is an
+explicit native OpenAI model ID, without an `openai/` prefix. No model is chosen by default. Select and
 qualify a model with access to Chat Completions, `max_completion_tokens`, and the
 chosen response format. A dated model ID can pin the organizer's selected snapshot;
 configured and returned IDs are recorded separately because aliases may resolve to
@@ -156,12 +171,47 @@ not establish an account-level zero-retention guarantee or disable abuse monitor
 Organizers manage those controls with OpenAI separately; see
 [OpenAI data controls](https://developers.openai.com/api/docs/guides/your-data).
 
-To migrate an older OpenRouter configuration, select the intended OpenAI model's
-native ID, rename `max_tokens` to `max_completion_tokens`, and remove `upstream`,
-`zdr` and `data_collection`. Those old fields are rejected, never silently ignored.
-Provision `OPENAI_API_KEY` in the caller and refresh both verifier pins and the
-caller workflow with `llm-verifier github`. Old credentials are not reused. Restart
-intake under the new implementation; existing phase artifacts are source-bound.
+### OpenRouter
+
+Set `"name": "openrouter"` and a vendor-qualified `model` such as `vendor/model`
+(optionally with an OpenRouter variant suffix such as `:nitro`). Unqualified IDs and
+OpenRouter's own routers (`openrouter/*`, including `openrouter/auto`) are rejected:
+the organizer chooses one model explicitly. Configured and returned model IDs are
+recorded separately, as for OpenAI.
+
+Defaults, timeouts, retries, budgets, response parsing and failure categories above
+apply unchanged. Requests use the same `messages`, `max_completion_tokens`, `stream: false` and
+`response_format` as default-mode OpenAI requests, without `n` or `store`, and add a
+fixed routing policy:
+
+```json
+{"provider": {"allow_fallbacks": false, "require_parameters": true, "data_collection": "deny", "zdr": true}}
+```
+
+`require_parameters` restricts routing to upstreams that support every sent
+parameter, so a strict `json_schema` or reasoning setting fails routing rather than
+being dropped. `allow_fallbacks: false` keeps each attempt on the first eligible
+upstream; the verifier's own bounded retries still apply. Optional OpenRouter-only
+settings:
+
+| Field | Default | Meaning |
+| --- | --- | --- |
+| `zdr` | `true` | Route only to zero-data-retention upstreams |
+| `data_collection` | `"deny"` | `"deny"` excludes upstreams that may store or train on data; `"allow"` permits them |
+| `upstream` | omitted | One lowercase provider slug sent as `provider.only`, pinning the upstream |
+
+The defaults restrict which models are reachable; an organizer who relaxes them does
+so explicitly in protected configuration. Account-level OpenRouter privacy settings
+can restrict routing further but are not recorded. `reasoning_effort` is sent as
+`reasoning: {"effort": ...}` and accepts the values above except `"max"`. `background`
+is OpenAI-only and rejected. Qualify the selected model, upstream and settings with
+a real review before relying on them; OpenRouter IDs and upstream availability can
+change independently of this repository.
+
+The review job reads `OPENROUTER_API_KEY`. Provision it in the caller (or the review
+environment), refresh both verifier pins and the caller workflow with
+`llm-verifier github`, and restart intake, because existing phase artifacts are
+source- and configuration-bound.
 
 `json_schema` sends closed per-entrypoint and per-checker variants derived from the validated
 input schemas. [OpenAI Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs)
@@ -302,7 +352,8 @@ Editable source checks validate selectors without resolving them.
 ## Judge committees
 
 Optional `judging` resolves bundled or local personas into a bounded review
-protocol. Model settings inherit from `provider`; experiment and inference budgets
+protocol. Model settings inherit from `provider`, and a member may select a
+different registered provider; experiment and inference budgets
 are shared. See [judge configuration](judges.md) for JSON examples, default limits,
 protected snapshots and per-member provenance. `builtin:math-decomposed-v1` adds
 a frozen source-region plan and per-region coverage under the same shared budgets.

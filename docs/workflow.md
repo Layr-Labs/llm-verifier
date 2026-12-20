@@ -12,7 +12,7 @@ out the verifier at an explicit full SHA, both with `persist-credentials: false`
 It builds a wheel once, then passes it and inert intake through same-run artifacts.
 Execution jobs receive no supplied secrets or checkout tokens; Docker receives an
 explicit minimal environment and no GitHub artifact credentials. Only the two
-review steps receive the OpenAI secret, and neither executes candidates.
+review steps receive the judge secrets, and neither executes candidates.
 
 ## Pins and availability
 
@@ -46,14 +46,15 @@ for its source. Configure repository access before running it.
 The placeholders are not deployable commit hashes. Set the
 protected `root_dir` to the imported leaf path (or `.`), and use config/submission/
 score paths relative to that root. The examples' manifests refer to this filename.
-Configure `OPENAI_API_KEY`, and `VERIFIER_CHECKOUT_TOKEN` only if a separate
+Configure the judge key for each provider the config uses (`OPENAI_API_KEY`,
+`OPENROUTER_API_KEY`, or both for a mixed committee), and `VERIFIER_CHECKOUT_TOKEN` only if a separate
 private or internal verifier repository needs access; the caller's default token
 may not have cross-repository access. For a private/internal reusable workflow,
 its repository's **Actions → General → Access** setting must also allow the
 caller repository. A checkout token does not grant reusable-workflow access;
 `llm-verifier check` validates local files, not these GitHub settings.
 
-To keep the judge key out of reach of arbitrary branches, store `OPENAI_API_KEY`
+To keep the judge keys out of reach of arbitrary branches, store them
 as an [environment secret](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows)
 and name that environment with the optional `environment` input. Only the two
 review jobs declare it, so its deployment branch policy gates them, and they read
@@ -69,11 +70,14 @@ jobs:
       # ...existing inputs...
     secrets:
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
 ```
 
 With `environment` empty (the default) the review jobs use no environment and
-read the caller-passed secret, as before. A review step whose key resolves empty
-fails with an error instead of calling the judge.
+read the caller-passed secrets, as before. A review step whose judge keys all
+resolve empty fails with an error instead of calling the judge, and a review that
+needs an absent key fails with `provider_credential_missing` before any request.
+Pass only the keys the config uses; an unused key is never read.
 
 The generated caller declares string dispatch input `yukon_evaluation`; the wrapper
 passes it to `YUKON_EVALUATION` at intake and snapshots the exact selected policies
@@ -127,6 +131,7 @@ Official references checked for this implementation:
 
 - [GitHub job context workflow identity](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#example-usage-of-job-context-workflow-identity)
 - [OpenAI Chat Completions](https://developers.openai.com/api/reference/python/resources/chat/subresources/completions/methods/create)
+- [OpenRouter request parameters](https://openrouter.ai/docs/api/reference/parameters) and [provider routing](https://openrouter.ai/docs/guides/routing/provider-selection)
 
 Yukon compatibility was checked against the supplied `pareto-mode.md` and
 `github-actions-benchmark-author-guide.md` source checkout. Parent independently

@@ -9,7 +9,7 @@ from . import committee as protocol, regions
 from .diagnostics import ReviewDiagnostics, error_code, review_call
 from .errors import InfrastructureError, VerifierError
 from .jsonutil import canonical, digest, integer, keys, number, text
-from .provider import MAX_REVIEW_SECONDS, OpenAI
+from .provider import MAX_REVIEW_SECONDS, Provider
 
 VERSION = "independent-waves-v1"
 MAX_WORKERS = 4
@@ -118,7 +118,7 @@ class Runtime:
         try:
             with self.coordinator.resource(provider) if provider is not None else nullcontext():
                 if provider is None:
-                    provider = OpenAI(member["provider"])
+                    provider = Provider(member["provider"])
                 seconds = self.seconds - self.elapsed()
                 if seconds <= 0:
                     raise InfrastructureError(EXHAUSTED)
@@ -132,7 +132,7 @@ class Runtime:
                             raise InfrastructureError(EXHAUSTED)
                         return remaining
                     return self.coordinator.reserve(member, call, observe)
-                native = type(provider) is OpenAI
+                native = type(provider) is Provider
                 requests = member["provider"]["max_attempts"] if native else 1
                 report, saved = review_call(provider, member["provider"], messages, schema, seconds, requests,
                     observer=observe, reserve=reserve if native else None)

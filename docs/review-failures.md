@@ -54,7 +54,7 @@ bounded projection. Background cleanup behavior is unchanged.
 
 Only assistant text, safe identifiers, and numeric usage are retained from parsed
 envelopes. Reasoning, tool arguments, arbitrary provider metadata, HTTP error
-bodies, headers, and exception messages are excluded. The actual OpenAI credential
+bodies, headers, and exception messages are excluded. The actual provider credential
 is redacted from captured text, including normally JSON-escaped characters. Raw response text never appears in CLI logs.
 Each event retains at most 256 KiB of serialized text; the review retains at most
 4 MiB of event capture before omitting further text while preserving bounded

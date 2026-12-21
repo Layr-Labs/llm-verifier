@@ -368,30 +368,30 @@ class Provider(unittest.TestCase):
         from llm_verifier.config import normalize
         with example() as (_, effective, _):
             raw=copy.deepcopy(effective['config'])
-            raw['provider'].update(timeout_seconds=1200,max_attempts=1)
-            raw['limits']['total_review_seconds']=2400
+            raw['provider'].update(timeout_seconds=1800,max_attempts=1)
+            raw['limits']['total_review_seconds']=3600
             normalized=normalize(raw)
-            self.assertEqual(normalized['provider']['timeout_seconds'],1200)
-            self.assertEqual(normalized['limits']['total_review_seconds'],2400)
-            for field, value in [('timeout_seconds',1201),('total_review_seconds',2401)]:
+            self.assertEqual(normalized['provider']['timeout_seconds'],1800)
+            self.assertEqual(normalized['limits']['total_review_seconds'],3600)
+            for field, value in [('timeout_seconds',1801),('total_review_seconds',3601)]:
                 bad=copy.deepcopy(raw)
                 bad['provider' if field=='timeout_seconds' else 'limits'][field]=value
                 with self.assertRaises(VerifierError):
                     normalize(bad)
             transport=Mock();transport.request.return_value=completion({})
             provider=OpenAI(normalized['provider'],transport=transport,api_key='test-key')
-            with patch('llm_verifier.provider.time.monotonic',side_effect=[0,0,1201]):
+            with patch('llm_verifier.provider.time.monotonic',side_effect=[0,0,1801]):
                 with self.assertRaisesRegex(InfrastructureError,'^provider_time_budget$'):
-                    provider.review([],{},2400,1)
-            self.assertEqual(transport.request.call_args.args[2],1200)
+                    provider.review([],{},3600,1)
+            self.assertEqual(transport.request.call_args.args[2],1800)
 
-    def test_retry_timeouts_share_the_twenty_minute_phase_budget(self):
+    def test_retry_timeouts_share_the_thirty_minute_phase_budget(self):
         with example() as (_, effective, _):
-            config={**effective['config']['provider'],'timeout_seconds':800,'max_attempts':2}
+            config={**effective['config']['provider'],'timeout_seconds':1200,'max_attempts':2}
             transport=Mock()
             transport.request.side_effect=[InfrastructureError('provider_timeout'),completion({})]
-            with patch('llm_verifier.provider.time.monotonic',side_effect=[0,0,799,800,1000]):
+            with patch('llm_verifier.provider.time.monotonic',side_effect=[0,0,1199,1200,1500]):
                 _, provenance=OpenAI(config,transport=transport,api_key='test-key',
-                    sleeper=lambda _:None).review([],{},2400,2)
-            self.assertEqual([call.args[2] for call in transport.request.call_args_list],[800,400])
-            self.assertEqual(provenance['elapsed_seconds'],1000)
+                    sleeper=lambda _:None).review([],{},3600,2)
+            self.assertEqual([call.args[2] for call in transport.request.call_args_list],[1200,600])
+            self.assertEqual(provenance['elapsed_seconds'],1500)

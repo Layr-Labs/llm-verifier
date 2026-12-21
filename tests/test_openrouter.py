@@ -96,7 +96,7 @@ class Requests(unittest.TestCase):
                 "name": "llm_verifier_decision_v1", "strict": True, "schema": {"type": "object"}}},
             "provider": {"allow_fallbacks": False, "require_parameters": True, "data_collection": "deny",
                          "zdr": True, "only": ["vendor"]},
-            "reasoning": {"effort": "high"}})
+            "reasoning": {"effort": "high", "exclude": True}})
         self.assertEqual((provenance["provider"], provenance["endpoint"], provenance["returned_model"]),
                          ("openrouter", "https://openrouter.ai/api/v1/chat/completions", "vendor/test-model-2026"))
         self.assertEqual(provenance["provider_config_sha256"], digest(config))

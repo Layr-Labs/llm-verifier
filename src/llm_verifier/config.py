@@ -29,7 +29,7 @@ LIMITS = {
     "memory_mb": (256, 64, 1024), "cpus": (1, 1, 4),
     "pids": (32, 8, 128), "tmpfs_mb": (16, 1, 64),
     "max_prompt_bytes": (2097152, 1024, 8388608),
-    "total_review_seconds": (180, 1, 2400), "total_provider_requests": (4, 1, 64),
+    "total_review_seconds": (180, 1, 3600), "total_provider_requests": (4, 1, 64),
     "total_review_tokens": (262144, 128, 2097152),
 }
 PROVIDER_DEFAULTS = {"max_completion_tokens": 8192, "timeout_seconds": 60, "max_attempts": 2,
@@ -183,8 +183,8 @@ def normalize_provider(raw):
             or provider["model"].lower() in {"auto", "default"}
             or provider["model"].lower().startswith("openrouter/")):
         raise VerifierError("explicit_provider_model_required")
-    integer(provider["max_completion_tokens"], 128, 65536)
-    integer(provider["timeout_seconds"], 1, 1200)
+    integer(provider["max_completion_tokens"], 128, 131072)
+    integer(provider["timeout_seconds"], 1, 1800)
     integer(provider["max_attempts"], 1, 3)
     integer(provider["max_response_bytes"], 1024, 1048576)
     if provider["response_format"] not in ("json_schema", "json_object"):

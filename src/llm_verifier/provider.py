@@ -22,7 +22,7 @@ PROVIDERS = {
 }
 ENDPOINT = "https://api.openai.com/v1/chat/completions"
 # One credentialed job must remain below the hosted 30-minute job deadline.
-MAX_REVIEW_SECONDS = 1200
+MAX_REVIEW_SECONDS = 1800
 TRANSPORT_ERRORS = frozenset({"provider_timeout", "provider_response_limit", "provider_transport_failed",
                               "provider_connection_closed"}) | BACKGROUND_ERRORS
 
@@ -301,7 +301,7 @@ class Provider:
                        "max_completion_tokens": config["max_completion_tokens"],
                        "stream": False, "response_format": response_format, "provider": route}
             if "reasoning_effort" in config:
-                request["reasoning"] = {"effort": config["reasoning_effort"]}
+                request["reasoning"] = {"effort": config["reasoning_effort"], "exclude": True}
         endpoint = provider_endpoint(config)
         if config.get("background", False):
             native_format = {"type": config["response_format"]}

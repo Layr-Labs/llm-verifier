@@ -235,7 +235,7 @@ jobs:
     needs: [prepare, experiments]
     environment: ${{ inputs.environment }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     outputs:
       artifact: >-
         ${{ format('{{"id":"{0}","name":"llmv-initial-review","sha256":"{1}","run_id":"{2}","run_attempt":"{3}"}}', steps.phase_archive.outputs.artifact-id, steps.phase_archive.outputs.artifact-digest, github.run_id, github.run_attempt) }}
@@ -375,7 +375,7 @@ jobs:
     if: needs.initial_review.outputs.kind == 'followup'
     environment: ${{ inputs.environment }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     outputs:
       artifact: >-
         ${{ format('{{"id":"{0}","name":"llmv-final-review","sha256":"{1}","run_id":"{2}","run_attempt":"{3}"}}', steps.phase_archive.outputs.artifact-id, steps.phase_archive.outputs.artifact-digest, github.run_id, github.run_attempt) }}

@@ -183,7 +183,7 @@ def normalize_provider(raw):
             or provider["model"].lower() in {"auto", "default"}
             or provider["model"].lower().startswith("openrouter/")):
         raise VerifierError("explicit_provider_model_required")
-    integer(provider["max_completion_tokens"], 128, 32768)
+    integer(provider["max_completion_tokens"], 128, 65536)
     integer(provider["timeout_seconds"], 1, 1200)
     integer(provider["max_attempts"], 1, 3)
     integer(provider["max_response_bytes"], 1024, 1048576)

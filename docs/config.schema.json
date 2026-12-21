@@ -210,7 +210,7 @@
         "max_completion_tokens": {
           "type": "integer",
           "minimum": 128,
-          "maximum": 32768,
+          "maximum": 65536,
           "default": 8192
         },
         "timeout_seconds": {
@@ -1131,7 +1131,7 @@
         "max_completion_tokens": {
           "type": "integer",
           "minimum": 128,
-          "maximum": 32768,
+          "maximum": 65536,
           "default": 8192
         },
         "timeout_seconds": {

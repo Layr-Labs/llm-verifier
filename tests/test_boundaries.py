@@ -123,7 +123,10 @@ class Boundaries(unittest.TestCase):
                                  ('endpoint','https://invalid.example'), ('api_key','test-only')):
                 config = copy.deepcopy(effective['config']); config['provider'][field] = value
                 with self.subTest(field=field), self.assertRaises(VerifierError): normalize(config)
-            for value in (127, 32769, True, 8192.0):
+            for value in (128, 65536):
+                config = copy.deepcopy(effective['config']); config['provider']['max_completion_tokens'] = value
+                self.assertEqual(normalize(config)['provider']['max_completion_tokens'], value)
+            for value in (127, 65537, True, 8192.0):
                 config = copy.deepcopy(effective['config']); config['provider']['max_completion_tokens'] = value
                 with self.subTest(value=value), self.assertRaises(VerifierError): normalize(config)
             for value in (None, [], {}, 'text'):

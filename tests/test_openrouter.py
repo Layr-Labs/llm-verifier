@@ -101,6 +101,61 @@ class Requests(unittest.TestCase):
                          ("openrouter", "https://openrouter.ai/api/v1/chat/completions", "vendor/test-model-2026"))
         self.assertEqual(provenance["provider_config_sha256"], digest(config))
 
+    def test_openrouter_retries_http_200_embedded_transient_errors(self):
+        config = normalize_provider({**ROUTER, "max_attempts": 3})
+        ok = completion({"kind": "judgment"}, model="vendor/test-model", id="gen-2")
+        cases = [
+            (b"   \n  " + canonical({"error": {"code": 504, "message": "PRIVATE upstream timeout"}}), "provider_server_error"),
+            (canonical({"error": {"code": 502, "message": "PRIVATE bad gateway"}}), "provider_server_error"),
+            (canonical({"error": {"code": 429, "message": "PRIVATE rate limited"}}), "provider_rate_limited"),
+            (canonical({"error": {"code": 408, "message": "PRIVATE request timeout"}}), "provider_timeout"),
+            (canonical({"id": "gen-1", "object": "chat.completion", "model": "vendor/test-model",
+                        "choices": [{"index": 0, "finish_reason": "error",
+                                     "error": {"code": 503, "message": "PRIVATE choice failure"}}]}), "provider_server_error"),
+        ]
+        for body, expected_error in cases:
+            with self.subTest(expected_error=expected_error, body=body[:48]):
+                transport = Mock()
+                transport.request.side_effect = [HttpResponse(200, body), ok]
+                events = []
+                sleeps = []
+                provider = Provider(config, transport=transport, api_key="dummy", sleeper=sleeps.append)
+                decision, provenance = provider.review([{"role": "system", "content": "rules"}],
+                                                       {"type": "object"}, 100, 4, observer=events.append)
+                self.assertEqual(decision, {"kind": "judgment"})
+                self.assertEqual(provenance["attempts"], 2)
+                self.assertEqual(len(sleeps), 1)
+                self.assertEqual(events[0]["http_status"], 200)
+                self.assertEqual(events[0]["error"], expected_error)
+                self.assertNotIn("PRIVATE", json.dumps(events))
+
+    def test_openrouter_http_200_transient_errors_exhaust_attempts_and_skip_non_transient(self):
+        config = normalize_provider({**ROUTER, "max_attempts": 2})
+        for code, expected in ((504, "provider_server_error"), (429, "provider_rate_limited"), (408, "provider_timeout")):
+            with self.subTest(exhausted=code):
+                transport = Mock()
+                transport.request.side_effect = [HttpResponse(200, canonical({"error": {"code": code, "message": "PRIVATE"}}))] * 2
+                provider = Provider(config, transport=transport, api_key="dummy", sleeper=lambda _: None)
+                with self.assertRaisesRegex(InfrastructureError, "^" + expected + "$"):
+                    provider.review([{"role": "system", "content": "rules"}], {"type": "object"}, 100, 4)
+                self.assertEqual(transport.request.call_count, 2)
+        for code in (400, 401, 402, 403, True, "502"):
+            with self.subTest(non_transient=code):
+                transport = Mock()
+                transport.request.return_value = HttpResponse(200, canonical({"error": {"code": code, "message": "PRIVATE"}}))
+                provider = Provider(config, transport=transport, api_key="dummy", sleeper=lambda _: None)
+                with self.assertRaisesRegex(InfrastructureError, "^provider_response_invalid_envelope$"):
+                    provider.review([{"role": "system", "content": "rules"}], {"type": "object"}, 100, 4)
+                self.assertEqual(transport.request.call_count, 1)
+        # OpenAI behavior is unchanged: HTTP 200 error envelopes fail immediately without retry.
+        openai_transport = Mock()
+        openai_transport.request.return_value = HttpResponse(200, canonical({"error": {"code": 504, "message": "PRIVATE"}}))
+        openai_provider = Provider(normalize_provider({"model": "test-model", "max_attempts": 3}),
+                                   transport=openai_transport, api_key="dummy", sleeper=lambda _: None)
+        with self.assertRaisesRegex(InfrastructureError, "^provider_response_invalid_envelope$"):
+            openai_provider.review([{"role": "system", "content": "rules"}], {"type": "object"}, 100, 4)
+        self.assertEqual(openai_transport.request.call_count, 1)
+
     def test_failure_capture_keeps_qualified_models_but_not_qualified_ids(self):
         from llm_verifier.diagnostics import response_capture
         captured = response_capture(canonical({"id": "gen/1", "model": "vendor/test-model", "usage": {}}))

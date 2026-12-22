@@ -21,7 +21,7 @@ PROVIDERS = {
     "openrouter": {"host": "openrouter.ai", "path": "/api/v1/chat/completions", "key": "OPENROUTER_API_KEY"},
 }
 ENDPOINT = "https://api.openai.com/v1/chat/completions"
-# One credentialed job must remain below the hosted 30-minute job deadline.
+# One credentialed job must remain below the hosted 40-minute job deadline.
 MAX_REVIEW_SECONDS = 1800
 TRANSPORT_ERRORS = frozenset({"provider_timeout", "provider_response_limit", "provider_transport_failed",
                               "provider_connection_closed"}) | BACKGROUND_ERRORS
@@ -200,6 +200,34 @@ def _safe_identifier(value, qualified=False):
     return value
 
 
+def _openrouter_transient_error(body):
+    # OpenRouter flushes HTTP 200 + keepalive whitespace on long requests and
+    # embeds upstream failures inside the JSON body once headers are sent.
+    try:
+        payload = loads(body)
+    except VerifierError:
+        return None
+    if type(payload) is not dict:
+        return None
+    error = payload.get("error")
+    if error is None:
+        choices = payload.get("choices")
+        if type(choices) is list and len(choices) == 1 and type(choices[0]) is dict:
+            error = choices[0].get("error")
+    if type(error) is not dict:
+        return None
+    code = error.get("code")
+    if type(code) is not int:
+        return None
+    if code == 429:
+        return "provider_rate_limited"
+    if code == 408:
+        return "provider_timeout"
+    if 500 <= code <= 599:
+        return "provider_server_error"
+    return None
+
+
 def parse_response(response, configured_model, *, qualified=False):
     # Categories are fixed by this parser, never copied from provider text.
     category = "envelope_json"
@@ -351,10 +379,16 @@ class Provider:
                     observer({"attempt": attempt, "elapsed_seconds": time.monotonic() - started,
                               "error": last_failure})
             if response is not None:
+                transient_error = None
+                if (self.name == "openrouter" and response.status == 200
+                        and len(response.body) <= config["max_response_bytes"]):
+                    transient_error = _openrouter_transient_error(response.body)
                 if observer is not None:
                     from .diagnostics import response_capture
                     event = {"attempt": attempt, "elapsed_seconds": time.monotonic() - started,
                              "http_status": response.status}
+                    if transient_error is not None:
+                        event["error"] = transient_error
                     if response.status == 200:
                         event["response"] = response_capture(response.body[:config["max_response_bytes"]], self._key)
                         if len(response.body) > config["max_response_bytes"]:
@@ -362,7 +396,9 @@ class Provider:
                     observer(event)
                 if len(response.body) > config["max_response_bytes"]:
                     raise InfrastructureError("provider_response_limit")
-                if response.status == 200:
+                if transient_error is not None:
+                    last_failure = transient_error
+                elif response.status == 200:
                     decision, metadata = parse_response(response, config["model"], qualified=self.name == "openrouter")
                     elapsed = time.monotonic() - started
                     if elapsed > seconds:
@@ -372,9 +408,10 @@ class Provider:
                                     provider_config_sha256=digest(config), attempts=attempt,
                                     elapsed_seconds=elapsed)
                     return decision, metadata
-                if response.status != 429 and not 500 <= response.status <= 599:
-                    raise InfrastructureError("provider_http_failed")
-                last_failure = "provider_rate_limited" if response.status == 429 else "provider_server_error"
+                else:
+                    if response.status != 429 and not 500 <= response.status <= 599:
+                        raise InfrastructureError("provider_http_failed")
+                    last_failure = "provider_rate_limited" if response.status == 429 else "provider_server_error"
             if attempt < attempts:
                 self.sleeper(min(0.5 * attempt, max(0, seconds - (time.monotonic() - started))))
         raise InfrastructureError(last_failure)

@@ -545,16 +545,16 @@ class Escalation(unittest.TestCase):
                 value, provenance = super().review(messages, schema, seconds, requests)
                 provenance['elapsed_seconds'] = self.duration
                 return value, provenance
-        with committee(judging=SINGLES, limits={'total_review_seconds':1800}) as (root, effective, intake):
+        with committee(judging=SINGLES, limits={'total_review_seconds':2400}) as (root, effective, intake):
             initial = execute(intake); profile=effective['judging']['committee']
-            primary=Timed(profile['primary']['members'][0]['provider'], verdict(root), duration=1000)
+            primary=Timed(profile['primary']['members'][0]['provider'], verdict(root), duration=1600)
             audit=Timed(profile['escalation']['members'][0]['provider'], verdict(root), duration=200.01, fail=True)
             with patch('time.monotonic', side_effect=lambda: clock[0]):
                 first=pipeline.review(intake, initial, providers={'primary':{'reviewer':primary},'escalation':{'reviewer':audit}}, failure_out=root/'failure.json')
-            self.assertEqual(first['data']['provenance']['elapsed_seconds'], 1200)
+            self.assertEqual(first['data']['provenance']['elapsed_seconds'], 1800)
             audit.calls=0
             with patch('time.monotonic', side_effect=lambda: clock[0]):
                 resumed=pipeline.review(intake, initial, providers={'primary':{'reviewer':primary},'escalation':{'reviewer':audit}}, resume=read_json(root/'failure.json'))
             self.assertEqual(audit.calls, 0)
             self.assertEqual(primary.calls, 1)
-            self.assertEqual(resumed['data']['provenance']['elapsed_seconds'], 1200)
+            self.assertEqual(resumed['data']['provenance']['elapsed_seconds'], 1800)

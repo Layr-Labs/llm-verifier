@@ -64,7 +64,7 @@ All limits are integers, including CPU and seconds. Defaults and hard maxima:
 | Total reserved output bytes | 393,216 | 4,194,304 |
 | Memory MiB / CPUs / processes / tmpfs MiB | 256 / 1 / 32 / 16 | 1024 / 4 / 128 / 64 |
 | Complete serialized prompt bytes | 2,097,152 | 8,388,608 |
-| Total review seconds / generation attempts across both reviews | 180 / 4 without `judging`; 1800 / 24 with `judging` | 2400 / 64 |
+| Total review seconds / generation attempts across both reviews | 180 / 4 without `judging`; 1800 / 24 with `judging` | 3600 / 64 |
 
 With `judging`, the shared reserved completion-token budget defaults to 262,144
 and has a hard maximum of 2,097,152. Initial capacity must cover every member,
@@ -130,10 +130,10 @@ Defaults: `max_completion_tokens: 8192`, `timeout_seconds: 60`, `max_attempts: 2
 `max_response_bytes: 262144`, `response_format: "json_schema"`. The completion token
 cap includes visible output and reasoning tokens; it is not an input-token cap.
 
-A single HTTP attempt may have at most 1200 seconds. Each review phase has a
-separate hard wall bound of 1200 seconds across its attempts, even if the
+A single HTTP attempt may have at most 1800 seconds. Each review phase has a
+separate hard wall bound of 1800 seconds across its attempts, even if the
 configured aggregate budget is larger. Initial and final reviews together may
-use at most 2400 seconds; the defaults remain unchanged. The killable worker
+use at most 3600 seconds; the defaults remain unchanged. The killable worker
 continues to bound DNS, TLS, writes, headers and body reads. For large proofs at
 high reasoning effort, organizers should qualify a sufficient explicit timeout
 (for example 1200 seconds with one attempt and a 2400-second aggregate budget).
@@ -203,7 +203,7 @@ settings:
 The defaults restrict which models are reachable; an organizer who relaxes them does
 so explicitly in protected configuration. Account-level OpenRouter privacy settings
 can restrict routing further but are not recorded. `reasoning_effort` is sent as
-`reasoning: {"effort": ...}` and accepts the values above except `"max"`. `background`
+`reasoning: {"effort": ..., "exclude": true}` and accepts the values above except `"max"`. `background`
 is OpenAI-only and rejected. Qualify the selected model, upstream and settings with
 a real review before relying on them; OpenRouter IDs and upstream availability can
 change independently of this repository.

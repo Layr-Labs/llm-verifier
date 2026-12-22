@@ -482,13 +482,13 @@
         "max_completion_tokens": {
           "type": "integer",
           "minimum": 128,
-          "maximum": 32768,
+          "maximum": 131072,
           "default": 8192
         },
         "timeout_seconds": {
           "type": "integer",
           "minimum": 1,
-          "maximum": 1200,
+          "maximum": 1800,
           "default": 60
         },
         "max_attempts": {

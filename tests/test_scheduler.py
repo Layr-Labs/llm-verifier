@@ -458,7 +458,7 @@ class SchedulerTests(unittest.TestCase):
             supplied['escalation']['reviewer'].review = retry
             with patch('time.monotonic', side_effect=lambda: clock[0]):
                 result = pipeline.review(intake, initial, providers=supplied, resume=failure)
-            self.assertEqual(offers, [1150])
+            self.assertEqual(offers, [1750])
             self.assertEqual(result['data']['provenance']['elapsed_seconds'], 50)
 
 if __name__ == '__main__':

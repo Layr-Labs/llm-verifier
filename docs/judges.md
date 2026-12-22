@@ -350,7 +350,7 @@ With explicit `judging`, the default whole-evaluation inference limits are:
 | Limit | Default | Hard maximum |
 | --- | ---: | ---: |
 | `total_provider_requests` | 24 | 64 |
-| `total_review_seconds` | 1800 | 2400 |
+| `total_review_seconds` | 1800 | 3600 |
 | `total_review_tokens` | 262144 | 2097152 |
 
 Independent model calls share one coordinator across the entire phase, including
@@ -378,8 +378,8 @@ are not added together as if they ran sequentially. Request and completion-token
 reservations remain shared across every active call and retry.
 
 Explicit values in `limits` take precedence. Each review phase also has a hard
-1200-second wall deadline across all members. Review jobs retain their existing
-30-minute hosted timeout. A member cannot obtain a fresh whole-evaluation budget;
+1800-second wall deadline across all members. Review jobs retain a
+40-minute hosted timeout. A member cannot obtain a fresh whole-evaluation budget;
 initial and final rounds share attempts, time and token allowance. Before inference,
 the request and token budgets must cover one call to every member, including the
 conditional defender, using each member's configured completion-token cap. The
